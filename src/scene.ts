@@ -1,0 +1,384 @@
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Camera,
+  Points,
+  Scene,
+  ShaderMaterial,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+
+export type Layout = { w: number; h: number; top: number; height: number }
+export function measure(): Layout {
+  const w = innerWidth,
+    h = innerHeight
+  const base = h - Math.max(h * 0.16, h < 530 ? 82 : 125)
+  const top = Math.max(h * 0.132, w < 710 ? 111 : 53, base - w * 1.33)
+  return { w, h, top, height: Math.max(96, base - top) }
+}
+
+const tau = Math.PI * 2
+const axis = new Vector3(0, 1, 0)
+const polar = (a: number, r: number, y: number) => new Vector3(Math.sin(a) * r, y, Math.cos(a) * r)
+
+function randomGenerator() {
+  let seed = 710
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+const marks = [
+  [0.09, 0.53],
+  [0.69, 0.26],
+  [-0.72, 0.74],
+  [-0.61, 0.36],
+  [0.35, 0.83],
+  [-0.29, 0.63],
+  [0.08, 0.18],
+  [0.83, 0.68],
+  [-0.6, 0.87],
+]
+function lamps(count: number) {
+  const random = randomGenerator()
+  return Array.from({ length: Math.min(count, 36) }, (_, i) => {
+    const [u, y] = marks[i] ?? [random() * 1.75 - 0.875, 0.22 + random() * 0.66]
+    const angle = Math.asin(u)
+    return polar(angle, 0.033 + y * 0.335, y)
+  })
+}
+
+type Grain = {
+  source: Vector3
+  sky: Vector3
+  radius: number
+  power: number
+  warmth: number
+  phase: number
+  fixed: boolean
+  lamp: boolean
+}
+
+// Both endpoints belong to the same grain. All dimensions on the spruce use its height as a unit.
+function makeCloud(photoCount: number, density: number) {
+  const random = randomGenerator()
+  const noise = () => random() + random() + random() - 1.5
+  const grains: Grain[] = []
+  const markers = lamps(photoCount)
+
+  function add(source: Vector3, radius: number, power: number, fixed = false, lamp = false) {
+    // Place some stars in a loose, slanted cloud, with the rest at all depths across the sky.
+    const x = random() * 1.08 - 0.54
+    const band = 0.44 - x * 0.59 + 0.11 * Math.sin(7 * x) + noise() * (0.15 + random() * 0.25)
+    const y = random() < 0.36 ? band : random() * 1.08 - 0.04
+    const sky = new Vector3(x, y, random() ** 3)
+    grains.push({ source, sky, radius, power, warmth: random(), phase: random() * tau, fixed, lamp })
+  }
+
+  // Soft inner volume with the highest concentration of gold immediately below the star.
+  for (let i = 0; i < 23000 * density; i++) {
+    const y = 0.046 + 0.924 * random() ** 0.94
+    const spread = (y - 0.039) * 0.36 + 0.005
+    const r = spread * Math.sqrt(random()) * (0.87 + noise() * 0.23)
+    const falloff = 1 - 0.78 * y
+    add(
+      polar(random() * tau, r, y + noise() * 0.018),
+      0.34 + random() ** 3 * 1.03,
+      (0.37 + random() * 0.79) * falloff,
+    )
+  }
+
+  // Unequal boughs in radial whorls. The fine outer sprays lift at the ends and thin out below.
+  const tiers = [
+    [0.15, 0.089],
+    [0.218, 0.14],
+    [0.306, 0.185],
+    [0.411, 0.235],
+    [0.522, 0.285],
+    [0.63, 0.335],
+    [0.741, 0.39],
+    [0.851, 0.42],
+    [0.932, 0.37],
+  ]
+  tiers.forEach(([level, reach], tier) => {
+    const start = 0.16 * Math.sin(2.4 * tier)
+    for (let j = 0; j < 8; j++) {
+      const a = start + (tau * j) / 8
+      const side = Math.sin(a)
+      const length = reach * (0.93 + 0.11 * random())
+      const tip = level + 0.038 * side * Math.sin(tier * 1.74) * level + noise() * 0.012
+      const brightness = (0.77 - 0.32 * level) * (0.78 + random() * 0.44)
+      const curl = 0.009 + random() * 0.021
+      const count = (j % 2 ? 295 : 530) * density
+      for (let k = 0; k < count; k++) {
+        const u = 0.1 + 0.93 * random() ** 0.64
+        const radius = u * length + noise() * 0.011
+        const yaw = a + noise() * (0.47 - 0.33 * u)
+        const height = tip - (1 - u) ** 3 * (0.065 + 0.064 * level) - curl * u ** 6
+        const y = height + noise() * (0.005 + 0.054 * (1 - u)) - 0.054 * radius * Math.cos(yaw)
+        add(
+          polar(yaw, radius, y),
+          0.41 + random() ** 3 * 1.02,
+          brightness * (0.53 + random() * 0.57) * (1 - 0.62 * u ** 9),
+        )
+      }
+    }
+  })
+
+  // A sparse corona of larger, individually visible sparks beyond the tree silhouette.
+  for (let i = 0; i < 1600 * density; i++) {
+    const y = 0.03 + random() * 0.98
+    const r = (0.115 + 0.32 * y) * Math.sqrt(random()) * (0.72 + random() * 0.6)
+    add(
+      polar(random() * tau, r, y + noise() * 0.162),
+      0.4 + random() ** 5 * 1.53,
+      0.23 + random() * 0.82,
+    )
+  }
+  for (let i = 0; i < 635 * density; i++) {
+    const point = polar(random() * tau, random() * 0.228, noise() * 0.155 + 0.042)
+    add(point, 0.42 + random() ** 4 * 1.12, 0.36 + random() * 0.73)
+  }
+
+  // Sample each triangle of the five-point crown; its grains also fly into the field.
+  for (let i = 0; i < 1580 * density; i++) {
+    const corner = i % 10
+    const a = (corner * tau) / 10
+    const b = a + tau / 10
+    const t = random(),
+      r = Math.sqrt(random()) * 0.039
+    const ra = r * (1 - t) * (corner % 2 ? 0.46 : 1)
+    const rb = r * t * (corner % 2 ? 1 : 0.46)
+    const x = Math.sin(a) * ra + Math.sin(b) * rb
+    const y = -Math.cos(a) * ra - Math.cos(b) * rb
+    add(
+      new Vector3(x + noise() * 0.0017, y + noise() * 0.0017, 0),
+      0.33 + 0.65 * random(),
+      0.46 + random() * 0.53,
+      true,
+    )
+  }
+
+  // Keep the original photo hit positions. A compact knot of sparks marks each one.
+  for (const mark of markers) {
+    for (let i = 0; i < 45; i++) {
+      const spread = 0.005 + 0.027 * random() ** 3
+      const pos = mark.clone().add(new Vector3(noise(), noise(), noise()).multiplyScalar(spread))
+      add(pos, 0.51 + random() * 0.87, 0.4 + random() * 0.56, false, true)
+    }
+    add(mark, 4.15, 1, false, true)
+  }
+  return { grains, markers }
+}
+
+// Project only when the view, rotation or transition changes. Idle shimmer runs in the shader.
+function project(grains: Grain[], data: Float32Array, view: Layout, angle: number, p: number) {
+  const { w, h, top, height } = view
+  const scale = Math.max(0.65, Math.min(1.55, height / 620))
+  const width = Math.min(height, w * 1.07)
+  const sin = Math.sin(angle),
+    cos = Math.cos(angle)
+  const spin = p * (1 - p)
+  for (let i = 0; i < grains.length; i++) {
+    const { source, sky, radius, power, phase, lamp, fixed } = grains[i]
+    const x = fixed ? source.x : source.x * cos + source.z * sin
+    const z = fixed ? 0 : source.z * cos - source.x * sin
+    const y = top + height * (source.y + z * 0.083)
+    const lateral = x * (fixed ? height : width)
+    const depth = Math.max(0.21, Math.min(1, 0.87 + z * 1.47))
+    const near = sky.z
+    const t = p + spin * (near - 0.35)
+    const drift = spin * (0.35 + near * 0.39)
+    const startSize = radius * scale * (0.88 + depth * 0.15)
+    const endSize = (0.25 + near ** 3 * 1.11) * scale
+    const startLight = power * (lamp && z < -0.03 ? 0.12 : depth)
+    const endLight = (0.047 + 0.53 * near ** 2) * (0.73 + 0.27 * Math.sin(phase))
+    const offset = i * 4
+    data[offset] = w * 0.5 + lateral * (1 - t) + sky.x * w * t - (sky.y - 0.5) * h * drift
+    data[offset + 1] = y * (1 - t) + sky.y * h * t + sky.x * w * drift
+    data[offset + 2] = startSize * (1 - p) + endSize * p
+    data[offset + 3] = startLight * (1 - p) + endLight * p
+  }
+}
+
+function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+  const renderer = new WebGLRenderer({ canvas, context, alpha: true })
+  const camera = new Camera()
+  const scene = new Scene()
+  const geometry = new BufferGeometry()
+  const uniforms = {
+    screenSize: { value: [0, 0] },
+    pixel: { value: 1 },
+    time: { value: 0 },
+    progress: { value: 0 },
+  }
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    blending: AdditiveBlending,
+    uniforms,
+    vertexShader: `
+      uniform vec2 screenSize;
+      uniform float pixel, time, progress;
+      attribute vec4 projected;
+      attribute vec3 style;
+      varying vec4 light;
+      varying float halo;
+      varying float radius;
+      void main(){
+        float phase=style.y;
+        float depth=style.z;
+        float beat=sin(time*(.68+depth)+phase);
+        vec2 shift=vec2(sin(time*.21+phase),cos(time*.17+phase))*progress*(2.+depth*12.);
+        vec2 uv=(projected.xy+shift)/screenSize;
+        gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
+        float energy=projected.w*(.88+.12*beat);
+        float glow=smoothstep(.88,1.65,projected.z);
+        radius=max(.62,projected.z*pixel);
+        float size=ceil(radius*2.+2.+glow*radius*8.);
+        gl_PointSize=size;
+        radius/=size;
+        vec3 tint=mix(vec3(1.,.57,.17),vec3(1.,.855,.53),style.x);
+        tint=mix(tint,vec3(1.,.98,.89),smoothstep(.76,1.,style.x));
+        light=vec4(tint,energy*min(1.,projected.z*pixel*1.7));
+        halo=glow;
+      }`,
+    fragmentShader: `
+      varying vec4 light;
+      varying float halo;
+      varying float radius;
+      void main(){
+        float distanceFromCenter=length(gl_PointCoord-.5)/radius;
+        float core=1.-smoothstep(.3,1.26,distanceFromCenter);
+        float bloom=halo*.30*exp(-distanceFromCenter*distanceFromCenter*.18);
+        gl_FragColor=vec4(light.rgb,(core+bloom)*light.a);
+      }`,
+  })
+  const points = new Points(geometry, material)
+  points.frustumCulled = false
+  scene.add(points, camera)
+  return {
+    setGrains(grains: Grain[], data: Float32Array) {
+      geometry.dispose()
+      const style = new Float32Array(grains.length * 3)
+      grains.forEach((g, i) => style.set([g.warmth, g.phase, g.sky.z], i * 3))
+      geometry.setAttribute('projected', new BufferAttribute(data, 4))
+      geometry.setAttribute('style', new BufferAttribute(style, 3))
+      geometry.setDrawRange(0, grains.length)
+    },
+    resize({ w, h }: Layout, scale: number) {
+      uniforms.screenSize.value = [w, h]
+      uniforms.pixel.value = scale
+      renderer.setPixelRatio(scale)
+      renderer.setSize(w, h, false)
+    },
+    draw(time: number, p: number, changed: boolean) {
+      if (changed) geometry.getAttribute('projected').needsUpdate = true
+      uniforms.time.value = time
+      uniforms.progress.value = p
+      renderer.render(scene, camera)
+    },
+  }
+}
+
+// Use the same positions, star and return path on devices without WebGL 2.
+function canvasCloud(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d')!
+  let positions: Float32Array
+  let colors: string[]
+  return {
+    setGrains(grains: Grain[], data: Float32Array) {
+      positions = data
+      colors = grains.map((g) => (g.warmth > 0.74 ? '#fff8dc' : g.warmth > 0.28 ? '#ffde94' : '#ffac52'))
+    },
+    resize({ w, h }: Layout, scale: number) {
+      canvas.width = Math.round(w * scale)
+      canvas.height = Math.round(h * scale)
+      ctx.scale(scale, scale)
+      ctx.globalCompositeOperation = 'lighter'
+    },
+    draw(_time: number, _p: number, changed: boolean) {
+      if (!changed) return
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      for (let i = 0; i < colors.length; i++) {
+        const offset = i * 4
+        const x = positions[offset],
+          y = positions[offset + 1],
+          r = positions[offset + 2]
+        const alpha = positions[offset + 3] * (r > 2 ? 1 : 0.59)
+        ctx.globalAlpha = alpha
+        ctx.fillStyle = colors[i]
+        if (r < 0.94) ctx.fillRect(x - r, y - r, r * 2, r * 2)
+        else {
+          ctx.beginPath()
+          ctx.arc(x, y, r, 0, tau)
+          ctx.fill()
+          ctx.globalAlpha = alpha * 0.13
+          ctx.beginPath()
+          ctx.arc(x, y, r * 2.4, 0, tau)
+          ctx.fill()
+        }
+      }
+    },
+  }
+}
+
+export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: false })
+  const renderer = gl ? gpuCloud(canvas, gl) : canvasCloud(lights)
+  const density = innerWidth < 640 ? 0.56 : 1
+  let view: Layout
+  let grains: Grain[] = []
+  let markers: Vector3[] = []
+  let data = new Float32Array()
+  let lampCount = -1
+  let lastAngle = Infinity
+  let lastProgress = -1
+  const projected: Vector3[] = []
+  function resize(layout: Layout) {
+    view = layout
+    renderer.resize(layout, Math.min(devicePixelRatio, 2))
+    lastProgress = -1
+  }
+  function setPhotos(count: number) {
+    if (lampCount === count) return
+    lampCount = count
+    const cloud = makeCloud(count, density)
+    grains = cloud.grains
+    markers = cloud.markers
+    data = new Float32Array(grains.length * 4)
+    renderer.setGrains(grains, data)
+    lastProgress = -1
+  }
+  function draw(time: number, angle: number, p: number) {
+    if (!grains.length) return
+    const changed = angle !== lastAngle || p !== lastProgress
+    if (changed) {
+      project(grains, data, view, angle, p)
+      lastAngle = angle
+      lastProgress = p
+      projected.length = 0
+      if (p < 0.54) {
+        for (const mark of markers) {
+          const v = mark.clone().applyAxisAngle(axis, angle)
+          v.x = view.w * 0.5 + v.x * Math.min(view.height, view.w * 1.07)
+          v.y = view.top + view.height * (v.y + v.z * 0.083)
+          projected.push(v)
+        }
+      }
+    }
+    if (changed || time !== 0) renderer.draw(time, p, changed)
+  }
+  return {
+    resize,
+    setPhotos,
+    draw,
+    hit(x: number, y: number) {
+      return projected.findIndex((m) => m.z >= -0.03 && Math.hypot(x - m.x, y - m.y) < 20)
+    },
+  }
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#020916" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='34' font-size='36' fill='%23f9cf87'%3E✦%3C/text%3E%3C/svg%3E"
+    />
+    <title>Luminous Memories</title>
+  </head>
+  <body>
+    <main id="world">
+      <canvas id="tree" aria-hidden="true"></canvas>
+      <canvas id="lights" aria-hidden="true"></canvas>
+      <div id="orbit" aria-hidden="true"></div>
+      <section id="photos" aria-label="树上的回忆"></section>
+    </main>
+    <header>
+      <h1>Luminous Memories</h1>
+      <nav>
+        <button id="music" class="circle" aria-label="播放音乐" aria-pressed="false">
+          <i data-lucide="music-2"></i>
+        </button>
+        <button id="help" class="circle" aria-label="操作指南"><i data-lucide="circle-help"></i></button>
+        <button id="add" aria-label="添加照片">
+          <i data-lucide="image-plus"></i><span>添加照片</span>
+        </button>
+      </nav>
+    </header>
+    <div id="pages" hidden>
+      <button class="circle" id="back" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <span></span>
+      <button class="circle" id="forward" aria-label="下一张">
+        <i data-lucide="chevron-right"></i>
+      </button>
+    </div>
+    <footer>
+      <div class="actions">
+        <button id="camera" class="primary"><i data-lucide="hand"></i><span>开启手势</span></button>
+        <button id="scatter"><i data-lucide="images"></i><span>展开回忆</span></button>
+      </div>
+      <div class="hint"><i data-lucide="mouse"></i><span id="guide"></span></div>
+    </footer>
+
+    <div id="message" role="status" hidden></div>
+    <dialog id="instructions" class="panel">
+      <button class="circle dismiss" aria-label="关闭"><i data-lucide="x"></i></button>
+      <h2>探索回忆</h2>
+      <p>树上的暖光藏着照片。点击灯光或「展开回忆」，左右拖动转动相册，点击正前方的照片查看大图。</p>
+      <h3>手势操作</h3>
+      <ul>
+        <li><i data-lucide="move-horizontal"></i>竖起食指左右移动<span>旋转圣诞树</span></li>
+        <li><i data-lucide="hand"></i>张开手掌<span>展开回忆</span></li>
+        <li><i data-lucide="rotate-ccw"></i>握拳<span>收起回忆</span></li>
+      </ul>
+      <p>
+        转树时只伸出食指，停下或收回食指即可停止旋转。浏览相册和查看大图请用鼠标或触屏。摄像头画面仅在此设备上处理。
+      </p>
+      <h3>我的照片</h3>
+      <p>
+        首次添加照片后会自动隐藏示例。点击自己的照片可以添加留言或移除照片。照片和留言只保存在当前浏览器。
+      </p>
+    </dialog>
+    <dialog id="viewer">
+      <button class="circle dismiss" aria-label="关闭照片"><i data-lucide="x"></i></button>
+      <button class="circle" id="prev" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <figure>
+        <img id="full" alt="" />
+        <figcaption></figcaption>
+      </figure>
+      <button class="circle" id="next" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+      <div class="tools">
+        <span id="count"></span>
+        <button id="edit"><i data-lucide="pencil-line"></i><span>写留言</span></button>
+        <button id="remove" class="circle" aria-label="移除照片"><i data-lucide="trash-2"></i></button>
+      </div>
+    </dialog>
+    <dialog id="note" class="panel">
+      <form>
+        <h2>手写留言</h2>
+        <textarea maxlength="80" placeholder="写下这一刻的回忆（可选）" aria-label="留言"></textarea>
+        <div class="actions">
+          <button type="button" class="dismiss">取消</button><button class="primary">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="confirm" class="panel">
+      <h2>移除这张照片？</h2>
+      <p>同时移除此浏览器中保存的照片和留言。</p>
+      <div class="actions">
+        <button class="dismiss">取消</button><button class="primary" id="delete">移除</button>
+      </div>
+    </dialog>
+    <input hidden type="file" multiple accept="image/*" id="files" />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
