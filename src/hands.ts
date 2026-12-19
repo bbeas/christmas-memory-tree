@@ -5,7 +5,7 @@ import basicCode from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_
 import basicBinary from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_nosimd_internal.wasm?url'
 
 type Controls = {
-  point: (x: number | null) => void
+  point: (x: number | null, now: number) => void
   setExpanded: (open: boolean) => void
   error: () => void
 }
@@ -23,7 +23,6 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
       cancelAnimationFrame(frame)
       video.pause()
       video.srcObject = null
-      controls.point(null)
     },
     { once: true },
   )
@@ -60,7 +59,7 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
       return
     previousFrame = video.currentTime
     // Re-anchor after a dropped frame without requiring a fast device to confirm a pose.
-    if (now - last > 200) controls.point(null)
+    if (now - last > 200) controls.point(null, now)
     if (now - last > 750) candidate = ''
     last = now
     try {
@@ -72,7 +71,7 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
 
       // Keep tracking a lone index finger when its tilt briefly lowers the model score.
       const pointing = points && !toggle && (name === 'Pointing_Up' || isIndexRaised(points))
-      controls.point(pointing ? 1 - points[8].x : null)
+      controls.point(pointing ? 1 - points[8].x : null, now)
 
       if (!toggle) {
         if (pointing || now - lastMatch > 85) candidate = ''

@@ -17,6 +17,7 @@ import {
   Trash2,
   TreePine,
 } from 'lucide'
+import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
 import { createTree, measure } from './scene'
 import { album, loadAlbum, addPhoto, updateNote, removePhoto } from './album'
@@ -31,6 +32,7 @@ const note = $<HTMLDialogElement>('#note'),
   confirmDelete = $<HTMLDialogElement>('#confirm')
 const files = $<HTMLInputElement>('#files')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const fingerTurn = new FingerTurn()
 const scene = createTree($('#tree'), $('#lights'))
 const orbit = createOrbit(openPhoto, reduced)
 let layout = measure()
@@ -83,7 +85,7 @@ let drag: { id: number; x: number; angle: number; moved: boolean } | undefined
 let suppressClick = false
 world.onpointerdown = (e) => {
   if (drag || e.button !== 0) return
-  lastFingerX = null
+  fingerTurn.reset()
   suppressClick = false
   drag = { id: e.pointerId, x: e.clientX, angle: turn, moved: false }
 }
@@ -129,6 +131,7 @@ function animate(now: number) {
   const dt = Math.min(0.08, (now - last) * 0.001)
   last = now
   if (viewer.open || help.open) return
+  turn += fingerTurn.advance(dt, reduced)
   progress = reduced
     ? Number(expanded)
     : Math.max(0, Math.min(1, progress + dt * (expanded ? 0.78 : -0.99)))
@@ -149,7 +152,7 @@ function hint() {
   $('.hint svg').style.display = expanded || cameraActive ? 'none' : ''
 }
 function setExpanded(open: boolean) {
-  lastFingerX = null
+  fingerTurn.reset()
   expanded = open
   world.classList.toggle('expanded', open)
   world.classList.remove('over-light')
@@ -161,7 +164,10 @@ function setExpanded(open: boolean) {
   hint()
 }
 $('#scatter').onclick = () => setExpanded(!expanded)
-$('#help').onclick = () => help.showModal()
+$('#help').onclick = () => {
+  fingerTurn.reset()
+  help.showModal()
+}
 let playing = false
 $('#music').onclick = () => {
   playing = !playing
@@ -276,31 +282,16 @@ $('#delete').onclick = async () => {
   $('#delete').disabled = false
 }
 
-let lastFingerX: number | null = null
-
 function gestureBlocked() {
   return files.disabled || !!drag || viewer.open || help.open || note.open || confirmDelete.open
 }
 
-function point(x: number | null) {
-  if (x === null || expanded || progress > 0 || gestureBlocked()) {
-    lastFingerX = null
+function point(x: number | null, now: number) {
+  if (expanded || progress > 0 || gestureBlocked()) {
+    fingerTurn.reset()
     return
   }
-  if (lastFingerX === null) {
-    lastFingerX = x
-    return
-  }
-  const dx = x - lastFingerX
-  // Ignore sensor jitter, but accumulate small deliberate movements from the last accepted position.
-  if (Math.abs(dx) < 0.006) return
-  if (Math.abs(dx) > 0.23) {
-    lastFingerX = x
-    return
-  }
-  const movement = dx * 0.68
-  turn += movement * Math.PI * 2
-  lastFingerX += movement
+  fingerTurn.sample(x, now)
 }
 
 function toggleFromHand(open: boolean) {
@@ -309,6 +300,7 @@ function toggleFromHand(open: boolean) {
 
 function stopCamera() {
   camera?.abort()
+  fingerTurn.reset()
   camera = undefined
   cameraActive = false
   $('#camera span').textContent = '开启手势'
@@ -356,6 +348,7 @@ $('#camera').onclick = async () => {
     )
   }
 }
+document.addEventListener('visibilitychange', () => fingerTurn.reset())
 window.addEventListener('pagehide', stopCamera)
 hint()
 resize()
