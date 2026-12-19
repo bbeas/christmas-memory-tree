@@ -78,12 +78,12 @@ function makeCloud(photoCount: number, density: number) {
     grains.push({ source, sky, radius, power, warmth: random(), phase: random() * tau, fixed, lamp })
   }
 
-  // Soft inner volume with the highest concentration of gold immediately below the star.
-  for (let i = 0; i < 23000 * density; i++) {
-    const y = 0.046 + 0.924 * random() ** 0.94
-    const spread = (y - 0.039) * 0.36 + 0.005
+  // A wider lower canopy needs more grains per unit of height than the narrow crown.
+  for (let i = 0; i < 36500 * density; i++) {
+    const y = 0.046 + 0.924 * random() ** 0.68
+    const spread = (y - 0.039) * 0.404 + 0.005
     const r = spread * Math.sqrt(random()) * (0.87 + noise() * 0.23)
-    const falloff = 1 - 0.78 * y
+    const falloff = 1 - 0.71 * y
     add(
       polar(random() * tau, r, y + noise() * 0.018),
       0.34 + random() ** 3 * 1.03,
@@ -95,30 +95,36 @@ function makeCloud(photoCount: number, density: number) {
   const tiers = [
     [0.15, 0.089],
     [0.218, 0.14],
-    [0.306, 0.185],
-    [0.411, 0.235],
-    [0.522, 0.285],
-    [0.63, 0.335],
-    [0.741, 0.39],
-    [0.851, 0.42],
-    [0.932, 0.37],
+    [0.306, 0.197],
+    [0.411, 0.253],
+    [0.522, 0.305],
+    [0.63, 0.358],
+    [0.741, 0.405],
+    [0.851, 0.432],
+    [0.932, 0.425],
   ]
   tiers.forEach(([level, reach], tier) => {
     const start = 0.16 * Math.sin(2.4 * tier)
-    for (let j = 0; j < 8; j++) {
-      const a = start + (tau * j) / 8
+    // Tuck shorter, softer sprays between the main boughs, staggered vertically.
+    for (let j = 0; j < 16; j++) {
+      const secondary = j % 2 === 1
+      const a = start + (tau * j) / 16
       const side = Math.sin(a)
-      const length = reach * (0.93 + 0.11 * random())
-      const tip = level + 0.038 * side * Math.sin(tier * 1.74) * level + noise() * 0.012
-      const brightness = (0.77 - 0.32 * level) * (0.78 + random() * 0.44)
+      const length = reach * (secondary ? 0.74 + 0.18 * random() : 0.93 + 0.11 * random())
+      const lift = secondary ? 0.024 + level * 0.031 : 0
+      const tip = level - lift + 0.038 * side * Math.sin(tier * 1.74) * level + noise() * 0.012
+      const brightness = (0.77 - 0.32 * level) * (0.78 + random() * 0.44) * (secondary ? 0.68 : 1)
       const curl = 0.009 + random() * 0.021
-      const count = (j % 2 ? 295 : 530) * density
+      const count = (secondary ? 70 + 440 * level : j % 4 === 0 ? 530 : 295) * density
       for (let k = 0; k < count; k++) {
         const u = 0.1 + 0.93 * random() ** 0.64
         const radius = u * length + noise() * 0.011
         const yaw = a + noise() * (0.47 - 0.33 * u)
         const height = tip - (1 - u) ** 3 * (0.065 + 0.064 * level) - curl * u ** 6
-        const y = height + noise() * (0.005 + 0.054 * (1 - u)) - 0.054 * radius * Math.cos(yaw)
+        const y =
+          height +
+          noise() * ((secondary ? 0.022 : 0.005) + 0.054 * (1 - u)) -
+          0.054 * radius * Math.cos(yaw)
         add(
           polar(yaw, radius, y),
           0.41 + random() ** 3 * 1.02,
