@@ -1,49 +1,73 @@
 # Luminous Memories
 
-在蓝调雪林中旋转圣诞树，展开树上的暖光，转动环形相册查看拍立得照片。项目名为 `christmas-memory-tree`，使用 TypeScript、Three.js、MediaPipe 和 Vite。
+Luminous Memories is an interactive Christmas photo album. Rotate a tree made of golden particles, then select a light to scatter the particles into a starry sky. Your photos appear in a rotating ring of instant prints. Bring a photo to the front to open it and add a handwritten-style note.
 
-## 运行
+The app runs entirely in the browser on desktop and mobile. It uses TypeScript, Three.js, MediaPipe, and Vite. You can try it with nine sample photos and no camera, account, or backend.
 
-使用 Node.js 20 或 22。在项目目录首次安装依赖并启动开发服务。
+## Run locally
+
+With Node.js 20 or 22 and npm installed, run these commands from the project root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-构建和预览时运行以下命令。
+Open the **Local** URL printed by Vite. The default is [http://localhost:5173](http://localhost:5173), but Vite picks another port if that one is busy. Press `Ctrl+C` to stop the server.
+
+## Explore the album
+
+The interface is in Chinese. The labels below match the buttons in the app.
+
+1. **Rotate the tree.** Drag left or right with a mouse or finger.
+2. **Open the album.** Select a glowing light or choose **展开回忆** (Open memories).
+3. **Browse photos.** Drag the ring or select a side photo to bring it forward. Select the front photo to enlarge it. Use the left and right arrow keys to move between photos.
+4. **Return to the tree.** Press `Esc` to close an enlarged photo, then press it again or choose **收起回忆** (Close memories).
+
+### Add your own photos
+
+Choose **添加照片** (Add photos) in the upper right to import one or more images. On small screens, look for the image icon with a plus sign. Your first import hides the sample photos. Remove all your photos to bring the samples back.
+
+Open an imported photo and choose **写留言** (Write a note) to add an optional caption of up to 80 characters. The trash button removes the photo and its note.
+
+### Optional hand gestures
+
+Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or open the site on the same device via `localhost` or `127.0.0.1`. The app loads the gesture model after permission is granted and processes video on your device.
+
+| Gesture | Action |
+| --- | --- |
+| Raise only your index finger and move it sideways | Rotate the tree. Move slowly for fine control or flick to let it coast to a stop. |
+| Open your palm | Scatter the tree and reveal the album. |
+| Make a fist | Close the album and reassemble the tree. |
+
+Use the mouse, touch, or keyboard to browse individual photos. Gestures pause while a photo is enlarged. Choose **关闭手势** (Disable gestures) to release the camera.
+
+## Build and deploy
 
 ```sh
 npm run build
 npm run preview
 ```
 
-在浏览器中打开终端打印的网址。发布时把 `dist/` 的完整内容放到 HTTPS 静态站点。摄像头需要通过 HTTPS 或本机 localhost、127.0.0.1 访问并获得授权。
+The build checks TypeScript and writes the static site to `dist/`. Open the preview URL printed by Vite to check the build. To publish, deploy the entire contents of `dist/` to a static host with HTTPS.
 
-## 使用
+**Imported photos stay in your browser.** The app saves JPEG copies up to 2,048 pixels on the longest side and their notes in IndexedDB. They are specific to the browser profile and site origin, including the port. The development and preview servers usually use different ports, so each has its own album. Clearing site data deletes the local copies and notes.
 
-- 点击右上角的添加照片按钮，支持多选。第一张个人照片会隐藏九张示例，移除所有个人照片后示例会重新出现。所有照片共用一个环形轨道，可连续循环浏览。
-- 拖动背景旋转圣诞树。点击某盏亮灯或「展开回忆」进入相册，拖动或点击侧边照片将它转到前方，再点击正前方的照片放大。查看个人照片时可选填留言。左右方向键切换照片，Esc 退出。
-- 开启手势后，在圣诞树收拢时只竖起食指，左右移动即可转树。慢移可微调角度，快速滑动后树会沿滑动方向减速至停止，反向滑动可直接换向。张开手掌展开回忆，在环形相册中握拳收起。用鼠标、触屏或键盘浏览照片，查看大图时暂停手势控制。
-- 点击「关闭手势」释放摄像头。视频在设备上处理，手势模块与模型仅在授权后加载。
-- 导入的照片会转为最长边 2048 像素以内的 JPEG，连同留言一起保存在当前浏览器的 IndexedDB。它们仅在同一浏览器配置和同一网址来源（包括端口）下可见。清除网站数据也会清除这些副本。部署项目只会包含预设照片。
-- 若要让访客看到指定的九张照片，可将 `public/photos/1.jpg` 至 `9.jpg` 替换为相应的 JPEG 再构建。
+To share a custom album with visitors, replace `public/photos/1.jpg` through `public/photos/9.jpg` with your own JPEGs before building. These files become public when you deploy the site.
 
-## 素材
+## Assets
 
-手势模型来自 [MediaPipe Gesture Recognizer](https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task)。音乐通过 Web Audio API 合成。
-
-背景和示例图由内置 ImageGen 生成，以下为原始提示词。
+The project bundles the [MediaPipe Gesture Recognizer model](https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task) and synthesizes music with the Web Audio API. The background and sample photos were generated with ImageGen using the original prompts below.
 
 <details>
-<summary>冬夜背景 · public/midnight.jpg</summary>
+<summary>Winter background · public/midnight.jpg</summary>
 
 Generate a seamless full bleed wide 16:9 landscape, background artwork for an interactive winter Christmas storybook. Premium hand painted mid-century European children's book endpaper illustration, rich matte gouache velvety ink and fine visible grain of risograph print on paper. Very simple, elegant, atmospheric and graphic. A tranquil Nordic winter forest clearing at BLUE HOUR, an enormous empty moonlit deep petrol blue sky gently gradating to dusty muted lighter mist blue on the horizon, dark midnight navy across the top. At bottom a few overlapping misty distant rolling hills of tiny ink blue fir silhouettes. Horizontal snowy ground at about 79 percent of canvas height, a gently curving open glade of dusky moonlit muted slate blue snow darkening to inky blue at bottom of canvas, a few barely visible sketchy grasses. Left and right edges framed by layered triangular fir trees in very dark pine green and teal painted in bold layered scalloped branches and small loose directional green dry brush strokes, tallest on far edges rising halfway up canvas. Central 53% of the composition completely open, clear empty over the distant blue fog, for a tree that will be added later. Only a few scattered tiny ivory snow dots in the sky like flecks of pale paint. Gentle dark vignette. Muted, subdued dark tones. No central tree, no subject, no moon, no star shapes, no streaks, no people, no buildings, no mountains, no words, no lettering, no watermarks, no frame.
 
 </details>
 
 <details>
-<summary>九张示例 · public/photos/</summary>
+<summary>Nine sample photos · public/photos/</summary>
 
 Create a square photographic contact sheet texture atlas, exactly 3 by 3 square photographs in perfectly even rows and columns, completely flush edge to edge, zero spacing, zero borders, no frames, no text. Nine gorgeous happy evocative analog snapshots, a young couple and friends travelling to the Alps at Christmas. Rich saturated natural colors, realistic candid warm 35mm film photography, photorealistic and intimate. Each photo has one large clear centered subject and different colors. Top row: 1) back view of a couple cuddling shoulder to shoulder wearing cream and red sweaters overlooking a snowy mountain at peach sunset; 2) close up a happy golden retriever red scarf playing in the snow, 3) glowing cute Swiss chalet windows in snowy forest at blue hour. Middle row: 4) two beautiful adult East Asian female best friends laughing in knit hats red and ivory under Christmas market lights close-up, 5) cozy lit Christmas tree with red baubles and gifts by a fireplace, 6) turquoise alpine lake snowy mountain in bright light. Bottom row: 7) a happy snowman with carrot nose red knit beanie snowy forest, 8) close up pair of hands in wool gloves holding a red mug of hot cocoa with marshmallows, 9) an adorable smiling young adult Asian couple sharing a tender moment in profile in Paris at golden hour with the Eiffel Tower in background. No writing or gutters.
 
