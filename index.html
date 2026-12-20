@@ -11,16 +11,32 @@
     <title>Luminous Memories</title>
   </head>
   <body>
-    <main id="world">
+    <main id="world" inert>
       <canvas id="tree" aria-hidden="true"></canvas>
       <canvas id="lights" aria-hidden="true"></canvas>
       <section id="photos" aria-label="树上的回忆"></section>
     </main>
+    <div id="tutorial" aria-live="polite">
+      <button id="ignite" hidden>点亮圣诞树<span>伸出食指轻点</span></button>
+      <span id="tutorial-step" hidden></span>
+    </div>
+    <button id="manual">不用摄像头，直接点亮</button>
     <header>
       <h1>Luminous Memories</h1>
       <nav>
-        <button id="music" class="circle" aria-label="播放音乐" aria-pressed="false">
-          <i data-lucide="music-2"></i>
+        <div id="gestures" class="start">
+          <button id="camera" aria-describedby="privacy" aria-pressed="false">
+            <i data-lucide="hand"></i><span>开启手势</span>
+          </button>
+          <p id="privacy">开启手势需要使用摄像头，识别仅在本机进行。<span>我们不会保存或上传画面和手势数据。</span></p>
+        </div>
+        <button id="music" class="circle" aria-label="播放音乐" aria-pressed="false" title="播放音乐">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5 21 2v14h-2V6.5L10 8.6V18H8Z" />
+            <ellipse cx="6.4" cy="18" rx="3.6" ry="2.9" transform="rotate(-18 6.4 18)" />
+            <ellipse cx="17.4" cy="16" rx="3.6" ry="2.9" transform="rotate(-18 17.4 16)" />
+            <rect class="mute-line" x="0.5" y="10.5" width="23" height="2" rx="1" />
+          </svg>
         </button>
         <button id="help" class="circle" aria-label="操作指南"><i data-lucide="circle-help"></i></button>
         <button id="add" aria-label="添加照片">
@@ -37,8 +53,7 @@
     </div>
     <footer>
       <div class="actions">
-        <button id="camera" class="primary"><i data-lucide="hand"></i><span>开启手势</span></button>
-        <button id="scatter"><i data-lucide="images"></i><span>展开回忆</span></button>
+        <button id="scatter" hidden disabled><i data-lucide="images"></i><span>展开回忆</span></button>
       </div>
       <div class="hint"><i data-lucide="mouse"></i><span id="guide"></span></div>
     </footer>
@@ -47,7 +62,7 @@
     <dialog id="instructions" class="panel">
       <button class="circle dismiss" aria-label="关闭"><i data-lucide="x"></i></button>
       <h2>探索回忆</h2>
-      <p>树上的暖光藏着照片。点击灯光或「展开回忆」，向任意方向拖动旋转星空，进入前方的照片会亮起。点击亮起的照片查看大图，点击远处的照片可以把它转到面前。</p>
+      <p>开启手势后，伸出食指向镜头轻点，左右移动食指旋转圣诞树，再张开手掌展开回忆。也可选择「不用摄像头，直接点亮」。树上的暖光藏着照片。点击灯光或「展开回忆」，向任意方向拖动旋转星空，进入前方的照片会亮起。点击亮起的照片查看大图，点击远处的照片可以把它转到面前。</p>
       <h3>手势操作</h3>
       <ul>
         <li><i data-lucide="move-horizontal"></i>竖起食指左右移动<span>旋转圣诞树</span></li>

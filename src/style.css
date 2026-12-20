@@ -59,6 +59,103 @@ body {
 #world.expanded::before {
   opacity: 1;
 }
+#world[inert]::before {
+  opacity: 0.67;
+}
+#gestures.start,
+#tutorial {
+  position: fixed;
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+#camera {
+  height: 44px;
+  padding: 0 19px;
+  white-space: nowrap;
+}
+.start #camera {
+  color: white;
+  height: 48px;
+  font-size: 17px;
+  padding: 0 32px;
+}
+#camera svg {
+  transition:
+    color 0.15s,
+    filter 0.15s;
+}
+#camera.tracking {
+  background: rgb(225 244 255 / 32%);
+  border-color: rgb(255 255 255 / 90%);
+}
+#camera.tracking svg {
+  color: #fff2bf;
+  fill: rgb(255 228 162 / 26%);
+  filter: drop-shadow(0 0 4px rgb(255 216 139 / 85%));
+}
+#gestures:not(.start) #privacy,
+#music[aria-pressed='true'] .mute-line {
+  display: none;
+}
+#privacy {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 540px);
+  margin: 14px 0 0;
+  color: rgb(255 255 255 / 82%);
+  font-size: 13px;
+  line-height: 1.7;
+  text-wrap: balance;
+  text-shadow: 0 1px 5px #00101b;
+}
+.mute-line {
+  filter: drop-shadow(0 1px 0 #142739) drop-shadow(0 -1px 0 #142739);
+}
+#tutorial {
+  white-space: nowrap;
+  pointer-events: none;
+  color: white;
+  font-size: clamp(21px, 3vh, 28px);
+  letter-spacing: 0.06em;
+}
+#ignite,
+#manual {
+  background: transparent;
+  border: 0;
+  color: white;
+  backdrop-filter: none;
+}
+#ignite {
+  pointer-events: auto;
+  flex-direction: column;
+  height: auto;
+  padding: 12px;
+  font-size: inherit;
+}
+#ignite span {
+  font-size: clamp(15px, 2vh, 18px);
+}
+#manual {
+  position: absolute;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 13px;
+  opacity: 0.76;
+}
+#manual:hover {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  #world::before {
+    transition: none;
+  }
+}
 .mote {
   position: absolute;
   background: #f4f4de;
@@ -109,8 +206,7 @@ button:not(.card):hover {
   border-color: rgb(241 248 255 / 48%);
   background: rgb(215 234 255 / 16%);
 }
-button[aria-pressed='true'],
-button[aria-pressed='true']:hover {
+#music[aria-pressed='true'] {
   border-color: rgb(241 248 255 / 64%);
   background: rgb(215 234 255 / 25%);
 }
@@ -483,9 +579,20 @@ figcaption {
   nav {
     gap: 7px;
   }
+  #privacy span {
+    display: block;
+  }
+  #gestures:not(.start) #camera span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
   #add span {
     display: none;
   }
+  #gestures:not(.start) #camera,
   #add,
   .circle {
     padding: 0;
@@ -580,6 +687,7 @@ figcaption {
   nav {
     gap: 4px;
   }
+  #gestures:not(.start) #camera,
   #add,
   nav .circle {
     width: 33px;

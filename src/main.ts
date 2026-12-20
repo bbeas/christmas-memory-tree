@@ -1,8 +1,6 @@
 import './style.css'
 import {
   createIcons,
-  Music2,
-  Music4,
   CircleHelp,
   ImagePlus,
   Mouse,
@@ -27,6 +25,22 @@ import { playMusic, stopMusic } from './music'
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const world = $('#world')
+const igniteButton = $('#ignite')
+const manual = $('#manual')
+const cameraButton = $('#camera')
+const tutorial = $('#tutorial')
+const tutorialStep = $('#tutorial-step')
+type TutorialAction = 'turn' | 'open'
+let tutorialAction: TutorialAction | undefined
+let visiblePrompt: 'ignite' | TutorialAction | undefined
+const promptPause = 1000
+const promptFade = { duration: 300, easing: 'ease-in-out' }
+let promptReadyAt = 0
+let promptTimer: number | undefined
+let fadingOut = false
+const scatter = $('#scatter')
+let ignition = 0
+let ignitionStart: number | undefined
 const viewer = $<HTMLDialogElement>('#viewer'),
   help = $<HTMLDialogElement>('#instructions')
 const note = $<HTMLDialogElement>('#note'),
@@ -37,6 +51,7 @@ const fingerTurn = new FingerTurn()
 const scene = createTree($('#tree'), $('#lights'))
 const orbit = createOrbit(openPhoto, reduced)
 const albumGestures = new AlbumGestures({
+  ignite,
   tapHint: showTapHint,
   steer: orbit.steer,
   stop: orbit.stop,
@@ -57,8 +72,6 @@ let index = 0,
 let camera: AbortController | undefined
 
 const iconSet = {
-  Music2,
-  Music4,
   CircleHelp,
   ImagePlus,
   Mouse,
@@ -97,7 +110,7 @@ function refresh() {
 let drag: { id: number; x: number; y: number; angle: number; moved: boolean } | undefined
 let suppressClick = false
 world.onpointerdown = (e) => {
-  if (drag || e.button !== 0) return
+  if (world.inert || drag || e.button !== 0) return
   fingerTurn.reset()
   albumGestures.reset()
   orbit.stop()
@@ -132,7 +145,7 @@ world.addEventListener(
       e.stopPropagation()
       return
     }
-    if (expanded || files.disabled) return
+    if (world.inert || expanded || files.disabled) return
     const i = scene.hit(e.clientX, e.clientY)
     if (i >= 0) {
       orbit.select(i)
@@ -142,8 +155,31 @@ world.addEventListener(
   true,
 )
 world.addEventListener('pointermove', (e) => {
-  world.classList.toggle('over-light', !expanded && !drag && scene.hit(e.clientX, e.clientY) >= 0)
+  world.classList.toggle(
+    'over-light',
+    !world.inert && !expanded && !drag && scene.hit(e.clientX, e.clientY) >= 0,
+  )
 })
+function ignite() {
+  if (ignitionStart !== undefined || gestureBlocked()) return
+  ignitionStart = performance.now()
+  fingerTurn.reset()
+  albumGestures.reset()
+  hint()
+}
+igniteButton.onclick = ignite
+manual.onclick = () => {
+  if (camera) stopCamera()
+  ignite()
+}
+
+function finishLighting() {
+  if (cameraActive) tutorialAction = 'turn'
+  world.inert = false
+  scatter.hidden = scatter.disabled = false
+  hint()
+}
+
 let last = 0
 function animate(now: number) {
   requestAnimationFrame(animate)
@@ -157,18 +193,78 @@ function animate(now: number) {
       scene.draw(reduced ? 0 : now * 0.001, turn, 1, true)
     return
   }
+  if (world.inert && ignitionStart !== undefined) {
+    ignition = reduced ? 1 : Math.max(0, Math.min(1, (now - ignitionStart) / 1250))
+    if (ignition === 1) finishLighting()
+  }
   turn += fingerTurn.advance(dt, reduced)
+  if (tutorialAction === 'turn' && Math.abs(turn) >= 0.24) {
+    tutorialAction = 'open'
+    hint()
+  }
   progress = reduced
     ? Number(expanded)
     : Math.max(0, Math.min(1, progress + dt * (expanded ? 0.78 : -0.99)))
   const p = progress * progress * (3 - 2 * progress)
   const moved = orbit.advance(dt, p, layout)
-  scene.draw(reduced ? 0 : now * 0.001, turn, p, moved)
+  scene.draw(reduced ? 0 : now * 0.001, turn, p, moved, ignition)
 }
 requestAnimationFrame(animate)
 
+function updateTutorial() {
+  if (fadingOut) return
+  clearTimeout(promptTimer)
+  const next = cameraActive && ignitionStart === undefined ? 'ignite' : tutorialAction
+  if (next === visiblePrompt) return
+
+  if (visiblePrompt) {
+    // Start the pause when the text disappears, in parallel with the tree lighting up.
+    const hide = () => {
+      igniteButton.hidden = tutorialStep.hidden = true
+      visiblePrompt = undefined
+      fadingOut = false
+      promptReadyAt = performance.now() + promptPause
+      updateTutorial()
+    }
+    if (reduced || !cameraActive) return hide()
+    fadingOut = true
+    igniteButton.inert = true
+    const opacity = getComputedStyle(tutorial).opacity
+    tutorial.getAnimations().forEach((animation) => animation.cancel())
+    const fade = tutorial.animate([{ opacity }, { opacity: 0 }], { ...promptFade, fill: 'forwards' })
+    fade.onfinish = () => {
+      hide()
+      fade.cancel()
+    }
+    return
+  }
+
+  if (!next) return
+  const delay = promptReadyAt - performance.now()
+  if (delay > 0) {
+    // Recheck the current action after the pause in case the user moved ahead.
+    promptTimer = window.setTimeout(updateTutorial, delay)
+    return
+  }
+  visiblePrompt = next
+  igniteButton.inert = false
+  igniteButton.hidden = next !== 'ignite'
+  tutorialStep.hidden = next === 'ignite'
+  if (next !== 'ignite') tutorialStep.textContent = next === 'turn' ? '左右移动食指' : '张开手掌'
+  if (!reduced) tutorial.animate({ opacity: [0, 1] }, promptFade)
+}
+
 function hint() {
   $('#viewer-guide').hidden = !cameraActive
+  const waiting = ignitionStart === undefined
+  const starting = waiting && !cameraActive
+  $('#gestures').classList.toggle('start', starting)
+  if (starting) cameraButton.setAttribute('aria-describedby', 'privacy')
+  else cameraButton.removeAttribute('aria-describedby')
+  manual.hidden = !waiting || cameraActive
+  updateTutorial()
+  $('.hint').hidden = world.inert || !!tutorialAction
+  if (world.inert || tutorialAction) return
   $('#guide').textContent = cameraActive
     ? expanded
       ? '左右翻掌或上下移动 · 捏合放大 · 握拳收起'
@@ -179,34 +275,44 @@ function hint() {
   $('.hint svg').style.display = expanded || cameraActive ? 'none' : ''
 }
 function setExpanded(open: boolean) {
+  if (world.inert) return
   fingerTurn.reset()
   albumGestures.reset()
+  if (open) tutorialAction = undefined
   expanded = open
   world.classList.toggle('expanded', open)
   world.classList.remove('over-light')
   orbit.show(open)
-  $('#scatter').innerHTML = open
+  scatter.innerHTML = open
     ? '<i data-lucide="tree-pine"></i><span>收起回忆</span>'
     : '<i data-lucide="images"></i><span>展开回忆</span>'
   createIcons({ icons: iconSet })
   hint()
 }
-$('#scatter').onclick = () => setExpanded(!expanded)
+scatter.onclick = () => setExpanded(!expanded)
 $('#help').onclick = () => {
   fingerTurn.reset()
   help.showModal()
 }
-let playing = false
-$('#music').onclick = () => {
-  playing = !playing
-  if (playing) playMusic()
-  else stopMusic()
-  const button = $('#music')
-  button.setAttribute('aria-pressed', String(playing))
-  button.setAttribute('aria-label', playing ? '暂停音乐' : '播放音乐')
-  button.innerHTML = playing ? '<i data-lucide="music-4"></i>' : '<i data-lucide="music-2"></i>'
-  createIcons({ icons: iconSet })
+const musicButton = $('#music')
+// Undefined until the first playback. An explicit mute survives camera restarts.
+let playing: boolean | undefined
+function setMusic(on: boolean) {
+  if (on === playing) return
+  if (on) {
+    try {
+      playMusic()
+    } catch {
+      message('当前浏览器无法播放音乐')
+      return
+    }
+  } else stopMusic()
+  playing = on
+  musicButton.setAttribute('aria-pressed', String(playing))
+  musicButton.title = playing ? '静音' : '播放音乐'
+  musicButton.setAttribute('aria-label', musicButton.title)
 }
+musicButton.onclick = () => setMusic(!playing)
 document.querySelectorAll<HTMLElement>('.panel .dismiss').forEach((button) => {
   button.onclick = () => button.closest('dialog')!.close()
 })
@@ -252,6 +358,7 @@ async function closePhoto() {
   }
 }
 function showTapHint(state: TapZone) {
+  if (world.inert || state === 'ignite') return
   const hints = {
     idle: '竖起食指，在左右两侧向前轻点',
     center: '左侧上一张 · 右侧下一张 · 捏合返回',
@@ -385,12 +492,14 @@ function gestureBlocked() {
 }
 
 function albumMode() {
-  if (gestureBlocked() || !expanded || progress < 0.9) return 'off'
+  if (gestureBlocked()) return 'off'
+  if (world.inert) return ignitionStart === undefined ? 'unlit' : 'off'
+  if (!expanded || progress < 0.9) return 'off'
   return viewer.open ? 'viewer' : 'sky'
 }
 
 function point(x: number | null, now: number) {
-  if (expanded || progress > 0 || gestureBlocked()) {
+  if (world.inert || expanded || progress > 0 || gestureBlocked()) {
     fingerTurn.reset()
     return
   }
@@ -407,16 +516,20 @@ function stopCamera() {
   fingerTurn.reset()
   camera = undefined
   cameraActive = false
+  tutorialAction = undefined
   $('#camera span').textContent = '开启手势'
-  $('#camera').setAttribute('aria-pressed', 'false')
+  cameraButton.classList.remove('tracking')
+  cameraButton.setAttribute('aria-pressed', 'false')
   hint()
 }
 function cameraError() {
   stopCamera()
   message('手势识别未能启动，可继续使用点击操作')
 }
-$('#camera').onclick = async () => {
+cameraButton.onclick = async () => {
   if (camera) return stopCamera()
+  // Start audio inside the click event, before waiting for camera permission.
+  if (playing === undefined) setMusic(true)
   if (!navigator.mediaDevices?.getUserMedia)
     return message('请使用 HTTPS 或 localhost 打开网站以使用摄像头')
   camera = new AbortController()
@@ -440,7 +553,8 @@ $('#camera').onclick = async () => {
       {
         album: albumGestures,
         mode: albumMode,
-        paused: () => viewer.inert,
+        paused: () => viewer.inert || (world.inert && ignitionStart !== undefined),
+        tracking: (detected) => cameraButton.classList.toggle('tracking', detected),
         point,
         setExpanded: toggleFromHand,
         error: cameraError,
@@ -449,8 +563,9 @@ $('#camera').onclick = async () => {
     )
     if (signal.aborted) return
     cameraActive = true
+    if (ignitionStart === undefined) promptReadyAt = performance.now() + promptPause
     $('#camera span').textContent = '关闭手势'
-    $('#camera').setAttribute('aria-pressed', 'true')
+    cameraButton.setAttribute('aria-pressed', 'true')
     hint()
   } catch (error) {
     if (signal.aborted) return
@@ -458,7 +573,9 @@ $('#camera').onclick = async () => {
     stopCamera()
     message(
       error instanceof DOMException && error.name === 'NotAllowedError'
-        ? '摄像头权限未开启，仍可点击「展开回忆」'
+        ? world.inert
+          ? '摄像头权限未开启，可选择「不用摄像头，直接点亮」'
+          : '摄像头权限未开启，仍可点击「展开回忆」'
         : '无法启动摄像头或手势识别，请检查设备后重试',
     )
   }

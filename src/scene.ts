@@ -60,6 +60,7 @@ function lamps(count: number) {
 
 type Grain = {
   source: Vector3
+  arrival: number
   cluster: number
   sky: Vector3
   radius: number
@@ -104,6 +105,10 @@ function makeCloud(photoCount: number, density: number) {
     const sky = new Vector3(x, y, random() ** 3)
     grains.push({
       source,
+      // Light travels outwards from the heart of the tree, reaching the star last.
+      arrival: star
+        ? 0.75
+        : Math.min(0.7, Math.hypot(source.x, source.y - 0.46, source.z * 0.45) * 1.08),
       sky,
       cluster,
       radius,
@@ -229,6 +234,7 @@ function project(
   angle: number,
   p: number,
   gpu: boolean,
+  ignition: number,
 ) {
   const { w, h, top, height } = view
   const scale = Math.max(0.65, Math.min(1.55, height / 620))
@@ -253,7 +259,14 @@ function project(
     const endSize = (0.34 + near ** 4 * 1.29) * scale
     const light = lamp && z < -0.03 ? 0.12 : depth
     // Limit the brightness where the star's particles overlap in profile.
-    const startLight = power * light * (star ? 0.55 + 0.45 * Math.abs(cos) : 1)
+    let startLight = power * light * (star ? 0.55 + 0.45 * Math.abs(cos) : 1)
+    if (ignition < 1) {
+      const age = ignition - grains[i].arrival - (0.065 * phase) / tau
+      const t = Math.min(1, Math.max(0, age / 0.18))
+      const dim = star || lamp ? 0.04 : 0.11 + 0.11 * source.y
+      // Add a short crest of extra brightness at the leading edge.
+      startLight *= dim + (1 - dim) * t + 2.6 * t * (1 - t)
+    }
     const endLight = (0.127 + 0.57 * near ** 2) * (0.73 + 0.27 * Math.sin(phase))
     const offset = i * 4
     data[offset] = w * 0.5 + lateral * (1 - t) + skyX * w * t - (skyY - 0.5) * h * drift
@@ -409,6 +422,7 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
   let lampCount = -1
   let lastAngle = Infinity
   let lastProgress = -1
+  let lastIgnition = -1
   const projected: Vector3[] = []
   function resize(layout: Layout) {
     view = layout
@@ -425,11 +439,13 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
     renderer.setGrains(grains, data)
     lastProgress = -1
   }
-  function draw(time: number, angle: number, p: number, moved: boolean) {
+  function draw(time: number, angle: number, p: number, moved: boolean, ignition = 1) {
     if (!grains.length) return
-    const changed = angle !== lastAngle || p !== lastProgress || (!gl && p > 0 && moved)
+    const changed =
+      ignition !== lastIgnition || angle !== lastAngle || p !== lastProgress || (!gl && p > 0 && moved)
     if (changed) {
-      project(grains, data, view, angle, p, !!gl)
+      project(grains, data, view, angle, p, !!gl, ignition)
+      lastIgnition = ignition
       lastAngle = angle
       lastProgress = p
       projected.length = 0

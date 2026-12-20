@@ -9,6 +9,7 @@ type Controls = {
   album: AlbumGestures
   mode: () => AlbumMode
   paused: () => boolean
+  tracking: (detected: boolean) => void
   point: (x: number | null, now: number) => void
   setExpanded: (open: boolean) => void
   error: () => void
@@ -56,10 +57,17 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
   let since = 0
   let fired = false
   let lastMatch = -Infinity
+  let lastHand = -Infinity
+  let tracking = false
 
   function read(now: number) {
     if (signal.aborted) return
     frame = requestAnimationFrame(read)
+    // Tolerate brief occlusion and clear the indicator even if video frames stop.
+    if (tracking && now - lastHand > 240) {
+      tracking = false
+      controls.tracking(false)
+    }
     // Leave the main thread free for the return animation.
     if (controls.paused()) return
     if (now - last < frameInterval - 1 || video.readyState < 2 || previousFrame === video.currentTime)
@@ -72,6 +80,13 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
     try {
       const data = recognizer!.recognizeForVideo(video, now)
       const points = data.landmarks[0]
+      if (points) {
+        lastHand = now
+        if (!tracking) {
+          tracking = true
+          controls.tracking(true)
+        }
+      }
       const best = data.gestures[0]?.[0]
       const name = points && best?.score >= 0.5 ? best.categoryName : ''
       const toggle = name === 'Open_Palm' || name === 'Closed_Fist'

@@ -1,6 +1,6 @@
 # Luminous Memories
 
-Luminous Memories is an interactive Christmas photo album. Rotate a tree made of golden particles, then select a light to scatter the particles into a starry sky. Your photos appear as instant prints scattered among clusters of stars. Bring a photo to the front to open it and add a handwritten-style note.
+Luminous Memories is an interactive Christmas photo album. Light up a tree made of golden particles, rotate it, then select a light to scatter the particles into a starry sky. Your photos appear as instant prints scattered among clusters of stars. Bring a photo to the front to open it and add a handwritten-style note.
 
 The app runs entirely in the browser on desktop and mobile. It uses TypeScript, Three.js, MediaPipe, and Vite. You can try it with nine sample photos and no camera, account, or backend.
 
@@ -19,7 +19,7 @@ Open the **Local** URL printed by Vite. The default is [http://localhost:5173](h
 
 The interface is in Chinese. The labels below match the buttons in the app.
 
-1. **Rotate the tree.** Drag left or right with a mouse or finger.
+1. **Light the tree.** Choose **开启手势** (Enable gestures), then raise one index finger and tap toward the camera. Move your finger sideways to rotate the tree and open your palm to reveal the album. To skip camera access, choose **不用摄像头，直接点亮** (Light without a camera) and drag to rotate. The lights stay on until you reload the page.
 2. **Open the album.** Select a glowing light or choose **展开回忆** (Open memories).
 3. **Browse photos.** Drag in any direction to turn the star field. Each print keeps its place in 3D space. Click the highlighted photo near the front to enlarge it. Click another photo to rotate it into view, or use the left and right arrow keys.
 4. **Return to the tree.** Press `Esc` to close an enlarged photo, then press it again or choose **收起回忆** (Close memories).
@@ -32,10 +32,11 @@ Open an imported photo and choose **写留言** (Write a note) to add an optiona
 
 ### Optional hand gestures
 
-Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or open the site on the same device via `localhost` or `127.0.0.1`. The app loads the gesture model after permission is granted and processes video on your device.
+Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or open the site on the same device via `localhost` or `127.0.0.1`. Music starts when you select **开启手势**. Use the music note in the upper right to mute or resume it. The app loads the gesture model after permission is granted. Camera frames and gesture data are processed on your device and are never saved or uploaded.
 
 | Gesture | Action |
 | --- | --- |
+| Raise one index finger and tap toward the camera anywhere in the frame | Light the tree at the start of each visit. |
 | Raise only your index finger and move it sideways | Rotate the tree. Move slowly for fine control or flick to let it coast to a stop. |
 | Open your palm | Scatter the tree and reveal the album. |
 | Turn your open palm left or right, or move it up or down | Rotate the star field. Return your palm to center before the next turn. |
@@ -43,7 +44,7 @@ Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or 
 | Raise only your index finger while viewing a photo | Tap toward the camera in the left quarter of the frame for the previous photo or the right quarter for the next one. The middle half is inactive. |
 | Make a fist in the star field | Close the album and reassemble the tree. |
 
-Start with your palm facing the camera. In the star field, a sideways sweep helps rotate the scene. In the photo viewer, the highlighted arrow shows which side is active. Pull your fingertip back slightly to tap again on the same side. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) to release the camera.
+Start with your palm facing the camera. In the star field, a sideways sweep helps rotate the scene. In the photo viewer, the highlighted arrow shows which side is active. Pull your fingertip back slightly to tap again on the same side. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) in the upper right to release the camera.
 
 ## Build and deploy
 

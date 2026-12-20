@@ -1,7 +1,8 @@
 type Point = { x: number; y: number; z: number }
-export type AlbumMode = 'sky' | 'viewer' | 'off'
-export type TapZone = 'idle' | 'center' | 'prev' | 'next'
+export type AlbumMode = 'unlit' | 'sky' | 'viewer' | 'off'
+export type TapZone = 'ignite' | 'idle' | 'center' | 'prev' | 'next'
 type Controls = {
+  ignite: () => void
   tapHint: (state: TapZone) => void
   steer: (x: number, y: number) => void
   stop: () => void
@@ -57,8 +58,7 @@ class TapSignal {
   }
 }
 
-// The fingertip's mirrored x selects a page. Only motion toward the camera
-// triggers it. Releasing the tap works without leaving the selected side.
+// Use a forward tap anywhere to light the tree, or in a side zone to turn pages.
 class IndexTap {
   private zone: TapZone = 'idle'
   private tilt = new TapSignal(0.11)
@@ -82,7 +82,7 @@ class IndexTap {
   }
 
   sample(
-    x: number,
+    zone: Exclude<TapZone, 'idle'>,
     angle: number,
     size: number,
     length: number,
@@ -90,11 +90,14 @@ class IndexTap {
     now: number,
     pointing: boolean,
   ) {
+    // The first frame after acquiring a hand often underestimates palm size.
+    // Use the next tracked frame as the reference for a gentle lighting tap.
+    const acquired = this.lastPointing === -Infinity
     if (pointing) this.lastPointing = now
+    if (zone === 'ignite' && acquired) return
     // Log ratios keep sensitivity independent of distance from the camera.
     const scale = Math.log(size)
     const curl = Math.log(size / Math.max(length, size * 0.25))
-    const zone = x < 0.25 ? 'prev' : x > 0.75 ? 'next' : 'center'
     if (zone !== this.zone) {
       this.zone = zone
       this.controls.tapHint(zone)
@@ -110,11 +113,15 @@ class IndexTap {
     // the whole hand toward the camera. Use the strongest signal only once.
     const blend = 1 - Math.exp(-dt / 17)
     const drift = 1 - Math.exp(-dt / 480)
-    const travel = Math.max(
-      this.tilt.sample(angle, blend, drift, this.pressed),
-      this.growth.sample(scale, blend, drift, this.pressed),
-      this.shortening.sample(curl, blend, drift, this.pressed),
-    )
+    // Lighting is a single, deliberate action. Accept a smaller push here
+    // without making repeated photo paging more sensitive to hand tremor.
+    const lighting = zone === 'ignite'
+    const tilt = this.tilt.sample(angle, blend, drift, this.pressed)
+    const growth = this.growth.sample(scale, blend, drift, this.pressed)
+    const shortening = this.shortening.sample(curl, blend, drift, this.pressed)
+    const travel = lighting
+      ? Math.max(tilt / 0.7, growth / 0.5, shortening / 0.7)
+      : Math.max(tilt, growth, shortening)
     if (this.pressed) {
       this.peak = Math.max(this.peak, travel)
       if (travel > 0.45 && this.peak - travel < 0.8) return
@@ -125,7 +132,8 @@ class IndexTap {
     } else if (travel >= 1) {
       this.pressed = true
       this.peak = travel
-      this.controls.page(zone === 'prev' ? -1 : 1)
+      if (zone === 'ignite') this.controls.ignite()
+      else this.controls.page(zone === 'prev' ? -1 : 1)
     }
   }
 }
@@ -161,7 +169,7 @@ export class AlbumGestures {
     indexX: number | null = null,
   ) {
     const dt = now - this.last
-    if (mode !== this.mode || dt > (mode === 'viewer' ? 350 : 220)) this.reset()
+    if (mode !== this.mode || dt > (mode === 'viewer' || mode === 'unlit' ? 350 : 220)) this.reset()
     this.mode = mode
     if (mode === 'off' || name === 'Closed_Fist') return this.reset()
     if (!points) {
@@ -179,7 +187,7 @@ export class AlbumGestures {
     if (size < 0.035) return this.reset()
     const gap = distance(4, 8) / size
     const extended = [12, 16, 20].filter((tip) => distance(0, tip) - distance(0, tip - 2) > size * 0.14)
-    if (mode === 'viewer') {
+    if (mode === 'viewer' || mode === 'unlit') {
       const length = distance(5, 8)
       const continuing =
         this.tap.tracking(now) &&
@@ -187,15 +195,18 @@ export class AlbumGestures {
         (name === 'None' || !name) &&
         points[8].y < points[5].y &&
         length > size * 0.25
-      if (gap > 0.4 && (indexX !== null || continuing)) {
+      if ((mode === 'unlit' || gap > 0.4) && (indexX !== null || continuing)) {
         const angle = Math.atan2(points[5].z - points[8].z, length)
-        this.tap.sample(indexX ?? 1 - points[8].x, angle, size, length, dt, now, indexX !== null)
+        const x = indexX ?? 1 - points[8].x
+        const zone = mode === 'unlit' ? 'ignite' : x < 0.25 ? 'prev' : x > 0.75 ? 'next' : 'center'
+        this.tap.sample(zone, angle, size, length, dt, now, indexX !== null)
         this.since = undefined
         this.ready = true
         this.pinching = false
         return
       }
       this.tap.reset()
+      if (mode === 'unlit') return
     }
     if (!extended.length) return this.reset()
 
