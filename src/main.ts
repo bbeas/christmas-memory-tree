@@ -147,7 +147,7 @@ function hint() {
       ? '拖动浏览 · 点击照片查看 · 握拳收起'
       : '食指左右移动旋转 · 张掌展开回忆'
     : expanded
-      ? '左右拖动旋转 · 点击正前方照片放大'
+      ? '左右拖动浏览 · 点击中央照片放大'
       : '拖动旋转圣诞树 · 点击灯光展开回忆'
   $('.hint svg').style.display = expanded || cameraActive ? 'none' : ''
 }

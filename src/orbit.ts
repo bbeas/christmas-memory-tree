@@ -1,12 +1,12 @@
 import { album } from './album'
+import { middle } from './galaxy'
 import type { Layout } from './scene'
 
 const wrap = (value: number, count: number) => ((value % count) + count) % count
-const tau = Math.PI * 2
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 export function createOrbit(open: (index: number) => void, reduced: boolean) {
   const container = document.querySelector<HTMLElement>('#photos')!
-  const ring = document.querySelector<HTMLElement>('#orbit')!
   const controls = document.querySelector<HTMLElement>('#pages')!
   const countLabel = controls.querySelector('span')!
   let cards: HTMLButtonElement[] = []
@@ -15,19 +15,25 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
   let dragStart = 0
   let dragging = false
   let visible = false
-  let size = 0
-  let radiusX = 0,
-    radiusY = 0,
-    center = 0
+  let dragWidth = 0
   let focused = -1
   let previousPosition = Infinity
   let previousProgress = -1
 
   function select(index: number) {
-    const count = cards.length
-    if (!count) return
-    const delta = wrap(index - position + count / 2, count) - count / 2
-    goal = Math.round(position + delta)
+    goal = position = index
+  }
+
+  function focusPhoto(index: number) {
+    // Keep the chosen photo in sight even when it starts several places from the center.
+    if (!reduced) {
+      for (const card of cards) {
+        if (card.hidden) continue
+        const transform = getComputedStyle(card).transform
+        card.animate([{ transform }, {}], { duration: 540, easing: 'cubic-bezier(.21,.76,.25,1)' })
+      }
+    }
+    select(index)
   }
 
   function step(delta: number) {
@@ -46,10 +52,7 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
       img.src = photo.url
       card.querySelector('small')!.textContent = photo.note
       card.setAttribute('aria-label', '照片 ' + (i + 1))
-      card.onclick = () => {
-        if (i === focused) open(i)
-        else select(i)
-      }
+      card.onclick = () => (i === focused ? open(i) : focusPhoto(i))
       return card
     })
     container.replaceChildren(...cards)
@@ -60,16 +63,12 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     container.inert = !visible
   }
 
-  function resize({ w, h, top, height }: Layout) {
+  function resize({ w, h, galaxy: sky }: Layout) {
     previousPosition = Infinity
-    const mobile = w < 640
-    size = Math.min(w * (mobile ? 0.412 : 0.227), height * 0.41, 375)
-    radiusX = Math.min(w * (mobile ? 0.365 : 0.368), height * 0.86)
-    radiusY = height * (mobile ? 0.29 : 0.25)
-    center = top + height * (h < 530 ? 0.35 : 0.39)
-    ring.style.cssText = `width:${radiusX * 2}px;height:${radiusY * 2}px;top:${center}px`
-    container.style.setProperty('--size', size + 'px')
-    controls.style.top = Math.min(h - (h < 530 ? 97 : 146), center + radiusY + size * 0.64 + 25) + 'px'
+    dragWidth = Math.max(80, w * 0.17)
+    container.style.setProperty('--size', sky.size + 'px')
+    controls.style.top =
+      Math.min(h - (h < 530 ? 97 : 146), sky.stars[middle].y * h + sky.size * 0.59 + 38) + 'px'
   }
   function show(on: boolean) {
     visible = on
@@ -79,11 +78,13 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     goal = Math.round(goal)
   }
   function drag(dx: number) {
+    if (cards.length < 2) return
     if (!dragging) {
+      for (const card of cards) card.getAnimations().forEach((a) => a.cancel())
       dragging = true
       dragStart = position
     }
-    goal = position = dragStart - dx / Math.max(72, radiusX * 0.47)
+    goal = position = dragStart - dx / dragWidth
   }
   function release() {
     if (dragging) goal = Math.round(position)
@@ -96,12 +97,13 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     previousProgress = progress
     const count = cards.length
     container.hidden = progress < 0.09
-    ring.hidden = count < 2 || progress < 0.3
     if (!count || container.hidden) return
     const p = Math.min(1, (progress - 0.09) / 0.91)
-    ring.style.opacity = String(p * p)
-    // The projected circle has a limited number of visible slots even in large albums.
-    const slots = Math.min(12, count)
+    const { stars } = view.galaxy
+    const base = Math.floor(position)
+    const fraction = position - base
+    const half = Math.floor(count / 2)
+    const slot = (i: number) => wrap(i + half, count) - half
     const front = wrap(Math.round(position), count)
     if (focused !== front) {
       focused = front
@@ -109,26 +111,34 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     }
     for (let i = 0; i < count; i++) {
       const card = cards[i]
-      const distance = wrap(i - position + count / 2, count) - count / 2
-      if (count > slots && Math.abs(distance) >= slots / 2) {
+      // Blend adjacent arrangements while dragging. Distant photos fade across the wrap
+      // instead of racing through the center when the album loops.
+      const from = slot(i - base)
+      const to = slot(i - base - 1)
+      const a = stars[middle + from]
+      const b = stars[middle + to]
+      const wraps = count > 2 && Math.abs(to - from) > 1
+      const t = wraps ? Math.round(fraction) : fraction
+      const fade = wraps ? Math.abs(1 - 2 * fraction) : 1
+      const opacity = mix(a ? 1 : 0, b ? 1 : 0, t) * fade
+      if (!opacity) {
         card.classList.remove('front')
         card.tabIndex = -1
         card.hidden = true
         continue
       }
+      const start = a ?? b
+      const end = b ?? a
       card.hidden = false
-      const phase = (distance * tau) / slots
-      const angle = phase - (view.w < 640 ? -0.035 : 0.095) * Math.sin(phase * 2)
-      const depth = (Math.cos(angle) + 1) / 2
-      const prominence = Math.exp(-distance * distance * 1.95)
-      const x = view.w / 2 + radiusX * Math.sin(angle) * p
-      const y = center + (count === 1 ? 0 : radiusY * Math.cos(angle)) * p
-      const scale = (0.09 + 0.91 * p) * (count === 1 ? 1.3 : 0.35 + 0.235 * depth + 0.415 * prominence)
-      const edge = count > slots ? Math.min(1, (slots / 2 - Math.abs(distance)) * 1.6) : 1
-      const rotation = -Math.sin(angle)
-      card.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) perspective(950px) rotateY(${rotation * 24}deg) rotateZ(${rotation * 5}deg) scale(${scale})`
-      card.style.opacity = String(edge * p)
-      card.style.filter = `brightness(${0.67 + 0.33 * depth})`
+      const x = view.w * (0.5 + mix(start.x, end.x, t) * p)
+      const separation = count === 2 ? Math.sin(Math.PI * fraction) * (from === 0 ? -0.12 : 0.12) : 0
+      const y = view.h * mix(stars[middle].y, mix(start.y, end.y, t) + separation, p)
+      const depth = mix(start.scale, end.scale, t)
+      const scale = (0.09 + 0.91 * p) * depth
+      const tilt = mix(start.tilt, end.tilt, t)
+      card.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${tilt}deg) scale(${scale})`
+      card.style.opacity = String(opacity * p)
+      card.style.filter = `brightness(${0.62 + 0.38 * depth})`
       card.style.zIndex = String(Math.round(depth * 100))
       card.classList.toggle('front', i === front)
       card.tabIndex = i === front ? 0 : -1

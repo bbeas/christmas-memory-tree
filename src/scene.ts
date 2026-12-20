@@ -1,3 +1,4 @@
+import { galaxy, clusterCount } from './galaxy'
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -10,13 +11,19 @@ import {
   WebGLRenderer,
 } from 'three'
 
-export type Layout = { w: number; h: number; top: number; height: number }
+export type Layout = {
+  galaxy: ReturnType<typeof galaxy>
+  w: number
+  h: number
+  top: number
+  height: number
+}
 export function measure(): Layout {
   const w = innerWidth,
     h = innerHeight
   const base = h - Math.max(h * 0.16, h < 530 ? 82 : 125)
   const top = Math.max(h * 0.132, w < 710 ? 111 : 53, base - w * 1.33)
-  return { w, h, top, height: Math.max(96, base - top) }
+  return { w, h, galaxy: galaxy(w, h), top, height: Math.max(96, base - top) }
 }
 
 const tau = Math.PI * 2
@@ -53,6 +60,7 @@ function lamps(count: number) {
 
 type Grain = {
   source: Vector3
+  cluster: number
   sky: Vector3
   radius: number
   power: number
@@ -70,12 +78,41 @@ function makeCloud(photoCount: number, density: number) {
   const markers = lamps(photoCount)
 
   function add(source: Vector3, radius: number, power: number, star = false, lamp = false) {
-    // Place some stars in a loose, slanted cloud, with the rest at all depths across the sky.
-    const x = random() * 1.08 - 0.54
-    const band = 0.44 - x * 0.59 + 0.11 * Math.sin(7 * x) + noise() * (0.15 + random() * 0.25)
-    const y = random() < 0.36 ? band : random() * 1.08 - 0.04
+    // Keep a sparse field behind the galaxy. Split the rest between diffuse
+    // clouds around the photos and narrow, broken streams of stardust.
+    const u = random() - 0.5
+    const v = noise()
+    const spread = random()
+    const group = random()
+    let x = u * 1.08
+    let y: number
+    let cluster = -1
+    if (group < 0.36) {
+      cluster = Math.floor((group / 0.36) * clusterCount)
+      const width = 0.14 + 0.28 * spread
+      x = u * width
+      y = v * width * 0.57 - x * 0.68 + 0.026 * Math.sin(x * 36 + cluster)
+    } else if (group < 0.49) {
+      y = random() * 1.08 - 0.04
+    } else {
+      const arm = random()
+      const ridge = 0.46 - x * 0.79 + 0.089 * Math.sin(10 * x + 0.25)
+      const ripple = Math.sin(23 * x + arm * 3) + 0.44 * Math.sin(49 * x)
+      const width = 0.017 + 0.235 * spread ** 3 + 0.046 * Math.sin(16 * x) ** 2
+      y = ridge + v * width + ripple * 0.019 + (arm > 0.71 ? 0.16 * Math.cos(x * 6) : 0)
+    }
     const sky = new Vector3(x, y, random() ** 3)
-    grains.push({ source, sky, radius, power, warmth: random(), phase: random() * tau, star, lamp })
+    grains.push({
+      source,
+      sky,
+      cluster,
+      radius,
+      power,
+      warmth: random(),
+      phase: random() * tau,
+      star,
+      lamp,
+    })
   }
 
   // A wider lower canopy needs more grains per unit of height than the narrow crown.
@@ -199,18 +236,21 @@ function project(grains: Grain[], data: Float32Array, view: Layout, angle: numbe
     const y = top + height * (source.y + z * 0.083)
     const lateral = x * (star ? height : width)
     const depth = Math.max(0.21, Math.min(1, 0.87 + z * 1.47))
+    const anchor = grains[i].cluster >= 0 ? view.galaxy.stars[grains[i].cluster] : undefined
+    const skyX = sky.x + (anchor?.x ?? 0)
+    const skyY = sky.y + (anchor?.y ?? 0)
     const near = sky.z
     const t = p + spin * (near - 0.35)
     const drift = spin * (0.35 + near * 0.39)
     const startSize = radius * scale * (0.88 + depth * 0.15)
-    const endSize = (0.25 + near ** 3 * 1.11) * scale
+    const endSize = (0.34 + near ** 4 * 1.29) * scale
     const light = lamp && z < -0.03 ? 0.12 : depth
     // Limit the brightness where the star's particles overlap in profile.
     const startLight = power * light * (star ? 0.55 + 0.45 * Math.abs(cos) : 1)
-    const endLight = (0.047 + 0.53 * near ** 2) * (0.73 + 0.27 * Math.sin(phase))
+    const endLight = (0.127 + 0.57 * near ** 2) * (0.73 + 0.27 * Math.sin(phase))
     const offset = i * 4
-    data[offset] = w * 0.5 + lateral * (1 - t) + sky.x * w * t - (sky.y - 0.5) * h * drift
-    data[offset + 1] = y * (1 - t) + sky.y * h * t + sky.x * w * drift
+    data[offset] = w * 0.5 + lateral * (1 - t) + skyX * w * t - (skyY - 0.5) * h * drift
+    data[offset + 1] = y * (1 - t) + skyY * h * t + skyX * w * drift
     data[offset + 2] = startSize * (1 - p) + endSize * p
     data[offset + 3] = startLight * (1 - p) + endLight * p
   }

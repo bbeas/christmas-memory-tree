@@ -45,15 +45,14 @@ body {
 }
 #lights,
 #tree,
-.sky,
-#orbit {
+.sky {
   pointer-events: none;
 }
 #world::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: #01162675;
+  background: linear-gradient(180deg, #01091485, #03203699 55%, #00141fcc);
   opacity: 0;
   transition: opacity 0.9s;
 }
@@ -76,21 +75,6 @@ body {
   100% {
     transform: translate(-10px, 110vh);
   }
-}
-#orbit {
-  position: absolute;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid #e4cf9e65;
-  box-shadow: inset 0 -1px #e5cd9344;
-}
-#orbit::after {
-  content: '';
-  position: absolute;
-  inset: 6px -6px -6px 6px;
-  border: 1px dashed #eedeb942;
-  border-radius: 50%;
 }
 button {
   display: inline-flex;
@@ -268,6 +252,26 @@ footer {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .expanded .card:not(.front) .print {
+    animation: drift 9s ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+  .card:nth-child(3n) {
+    --delay: -5s;
+  }
+  .expanded .card:not(.front):nth-child(even) .print {
+    animation-direction: alternate-reverse;
+  }
+}
+@keyframes drift {
+  from {
+    translate: -3% 2%;
+  }
+  to {
+    translate: 2% -3%;
+  }
 }
 .card.front .print {
   box-shadow: 0 14px 42px #03101377;

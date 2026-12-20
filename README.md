@@ -1,6 +1,6 @@
 # Luminous Memories
 
-Luminous Memories is an interactive Christmas photo album. Rotate a tree made of golden particles, then select a light to scatter the particles into a starry sky. Your photos appear in a rotating ring of instant prints. Bring a photo to the front to open it and add a handwritten-style note.
+Luminous Memories is an interactive Christmas photo album. Rotate a tree made of golden particles, then select a light to scatter the particles into a starry sky. Your photos appear as instant prints scattered among clusters of stars. Bring a photo to the front to open it and add a handwritten-style note.
 
 The app runs entirely in the browser on desktop and mobile. It uses TypeScript, Three.js, MediaPipe, and Vite. You can try it with nine sample photos and no camera, account, or backend.
 
@@ -21,7 +21,7 @@ The interface is in Chinese. The labels below match the buttons in the app.
 
 1. **Rotate the tree.** Drag left or right with a mouse or finger.
 2. **Open the album.** Select a glowing light or choose **展开回忆** (Open memories).
-3. **Browse photos.** Drag the ring or select a side photo to bring it forward. Select the front photo to enlarge it. Use the left and right arrow keys to move between photos.
+3. **Browse photos.** Drag left or right to browse, or select any photo to bring it to the center. Select the center photo to enlarge it. Use the left and right arrow keys to move between photos.
 4. **Return to the tree.** Press `Esc` to close an enlarged photo, then press it again or choose **收起回忆** (Close memories).
 
 ### Add your own photos
