@@ -17,6 +17,7 @@ import {
   Trash2,
   TreePine,
 } from 'lucide'
+import { AlbumGestures } from './album-gestures'
 import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
 import { createTree, measure } from './scene'
@@ -35,6 +36,17 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const fingerTurn = new FingerTurn()
 const scene = createTree($('#tree'), $('#lights'))
 const orbit = createOrbit(openPhoto, reduced)
+const albumGestures = new AlbumGestures({
+  steer: orbit.steer,
+  stop: orbit.stop,
+  pinch() {
+    if (viewer.open) viewer.close()
+    else if (!orbit.openFocused()) message('先把照片转到前方，亮起后再捏合')
+  },
+  page(delta) {
+    if (album().length > 1) openPhoto(index + delta)
+  },
+})
 let layout = measure()
 let expanded = false,
   progress = 0,
@@ -86,6 +98,8 @@ let suppressClick = false
 world.onpointerdown = (e) => {
   if (drag || e.button !== 0) return
   fingerTurn.reset()
+  albumGestures.reset()
+  orbit.stop()
   suppressClick = false
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: turn, moved: false }
 }
@@ -146,9 +160,10 @@ function animate(now: number) {
 requestAnimationFrame(animate)
 
 function hint() {
+  $('#viewer-guide').hidden = !cameraActive
   $('#guide').textContent = cameraActive
     ? expanded
-      ? '拖动旋转 · 点击亮起的照片 · 握拳收起'
+      ? '左右翻掌或上下移动 · 捏合放大 · 握拳收起'
       : '食指左右移动旋转 · 张掌展开回忆'
     : expanded
       ? '自由拖动旋转 · 点击前方亮起的照片放大'
@@ -157,6 +172,7 @@ function hint() {
 }
 function setExpanded(open: boolean) {
   fingerTurn.reset()
+  albumGestures.reset()
   expanded = open
   world.classList.toggle('expanded', open)
   world.classList.remove('over-light')
@@ -191,6 +207,7 @@ viewer.onclick = (e) => {
 }
 function openPhoto(n: number) {
   if (files.disabled) return
+  const direction = viewer.open ? Math.sign(n - index) : 0
   index = (n + album().length) % album().length
   if (viewer.open) orbit.select(index)
   const photo = album()[index]
@@ -202,15 +219,25 @@ function openPhoto(n: number) {
   $('#edit').hidden = $('#remove').hidden = !photo.blob
   $('#edit span').textContent = photo.note ? '改留言' : '写留言'
   $('#next').hidden = $('#prev').hidden = album().length < 2
-  if (!viewer.open) viewer.showModal()
-  if (!reduced)
-    $('figure').animate(
+  $('#viewer-guide').textContent = album().length < 2 ? '捏合返回' : '左翻下一张 · 右翻上一张 · 捏合返回'
+  if (!viewer.open) {
+    albumGestures.reset()
+    viewer.showModal()
+  }
+  if (!reduced) {
+    const figure = $('figure')
+    figure.getAnimations().forEach((animation) => animation.cancel())
+    const from = direction
+      ? `perspective(950px) translateX(${direction * 24}%) rotateY(${direction * 32}deg) scale(.92)`
+      : 'scale(.72) rotate(-6deg)'
+    figure.animate(
       [
-        { opacity: 0.2, transform: 'scale(.72) rotate(-6deg)' },
-        { opacity: 1, transform: 'scale(1) rotate(-1deg)' },
+        { opacity: 0.2, transform: from },
+        { opacity: 1, transform: 'rotate(-1deg)' },
       ],
       { duration: 360, easing: 'ease-out' },
     )
+  }
 }
 $('#prev').onclick = () => openPhoto(index - 1)
 $('#next').onclick = () => openPhoto(index + 1)
@@ -289,7 +316,12 @@ $('#delete').onclick = async () => {
 }
 
 function gestureBlocked() {
-  return files.disabled || !!drag || viewer.open || help.open || note.open || confirmDelete.open
+  return document.hidden || files.disabled || !!drag || help.open || note.open || confirmDelete.open
+}
+
+function albumMode() {
+  if (gestureBlocked() || !expanded || progress < 0.9) return 'off'
+  return viewer.open ? 'viewer' : 'sky'
 }
 
 function point(x: number | null, now: number) {
@@ -301,10 +333,11 @@ function point(x: number | null, now: number) {
 }
 
 function toggleFromHand(open: boolean) {
-  if (!gestureBlocked() && open !== expanded) setExpanded(open)
+  if (!viewer.open && !gestureBlocked() && open !== expanded) setExpanded(open)
 }
 
 function stopCamera() {
+  if (cameraActive && !drag) orbit.stop()
   camera?.abort()
   fingerTurn.reset()
   camera = undefined
@@ -337,7 +370,11 @@ $('#camera').onclick = async () => {
     }
     const hands = await import('./hands')
     if (signal.aborted) return
-    await hands.start(stream, { point, setExpanded: toggleFromHand, error: cameraError }, signal)
+    await hands.start(
+      stream,
+      { album: albumGestures, mode: albumMode, point, setExpanded: toggleFromHand, error: cameraError },
+      signal,
+    )
     if (signal.aborted) return
     cameraActive = true
     $('#camera span').textContent = '关闭手势'
@@ -354,7 +391,10 @@ $('#camera').onclick = async () => {
     )
   }
 }
-document.addEventListener('visibilitychange', () => fingerTurn.reset())
+document.addEventListener('visibilitychange', () => {
+  fingerTurn.reset()
+  albumGestures.reset()
+})
 window.addEventListener('pagehide', stopCamera)
 hint()
 resize()

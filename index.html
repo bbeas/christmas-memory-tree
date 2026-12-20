@@ -52,10 +52,12 @@
       <ul>
         <li><i data-lucide="move-horizontal"></i>竖起食指左右移动<span>旋转圣诞树</span></li>
         <li><i data-lucide="hand"></i>张开手掌<span>展开回忆</span></li>
+        <li><i data-lucide="move-horizontal"></i>左右翻掌或上下移动<span>旋转星空</span></li>
+        <li><i data-lucide="hand"></i>拇指与食指捏合<span>放大或退出</span></li>
         <li><i data-lucide="rotate-ccw"></i>握拳<span>收起回忆</span></li>
       </ul>
       <p>
-        只伸出食指，慢移可微调角度，快速左右挥动后树会沿原方向逐渐停下。浏览相册和查看大图请用鼠标或触屏。摄像头画面仅在此设备上处理。
+        掌心朝向镜头，向一侧轻翻手腕，再回正。照片亮起时捏合，其他手指自然伸展。看大图时左翻下一张，右翻上一张，松开后再次捏合返回星空。摄像头画面仅在此设备上处理。
       </p>
       <h3>我的照片</h3>
       <p>
@@ -65,6 +67,7 @@
     <dialog id="viewer">
       <button class="circle dismiss" aria-label="关闭照片"><i data-lucide="x"></i></button>
       <button class="circle" id="prev" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <span id="viewer-guide" hidden></span>
       <figure>
         <img id="full" alt="" />
         <figcaption></figcaption>

@@ -38,9 +38,12 @@ Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or 
 | --- | --- |
 | Raise only your index finger and move it sideways | Rotate the tree. Move slowly for fine control or flick to let it coast to a stop. |
 | Open your palm | Scatter the tree and reveal the album. |
-| Make a fist | Close the album and reassemble the tree. |
+| Turn your open palm left or right, or move it up or down | Rotate the star field. Return your palm to center before the next turn. |
+| Pinch your thumb and index finger with the other fingers extended | Open the highlighted print. Release and pinch again to return to the star field. |
+| Turn your palm while viewing a photo | Turn left for the next photo or right for the previous one. |
+| Make a fist in the star field | Close the album and reassemble the tree. |
 
-Use the mouse, touch, or keyboard to browse individual photos. Gestures pause while a photo is enlarged. Choose **关闭手势** (Disable gestures) to release the camera.
+Start with your palm facing the camera. A small sideways sweep can help the camera pick up a wrist turn. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) to release the camera.
 
 ## Build and deploy
 

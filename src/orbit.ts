@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three'
+import { Quaternion, Vector2, Vector3 } from 'three'
 import { album } from './album'
 import { scatter, type Place } from './galaxy'
 import type { Layout } from './scene'
@@ -13,6 +13,9 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
   const rotation = new Quaternion()
   const axis = new Vector3()
   const velocity = new Vector3()
+  const pending = new Vector2()
+  const glide = new Vector2()
+  const stepAngle = new Vector2()
   const deltaRotation = new Quaternion()
   let target: Quaternion | null = null
   let places = new Map<string, Place>()
@@ -23,6 +26,7 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     dx: number
     dy: number
     scale: number
+    distance: number
   }[] = []
   let visible = false
   let dragging = false
@@ -35,6 +39,8 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
   function stop() {
     velocity.set(0, 0, 0)
     target = null
+    pending.set(0, 0)
+    glide.set(0, 0)
   }
 
   // A click or an arrow key turns the entire field along the shortest arc.
@@ -60,9 +66,10 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
   document.querySelector<HTMLButtonElement>('#forward')!.onclick = () => step(1)
 
   function openFocused() {
-    if (!visible || dragging || (target && focused !== requested) || focused < 0) return
+    if (!visible || dragging || (target && focused !== requested) || focused < 0) return false
     stop()
     open(focused)
+    return true
   }
 
   function rebuild(index: number) {
@@ -85,7 +92,15 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
         if (i === focused && (!target || requested === i)) openFocused()
         else select(i, true)
       }
-      return { card, place: places.get(photo.id)!, view: new Vector3(), dx: 0, dy: 0, scale: 0 }
+      return {
+        card,
+        place: places.get(photo.id)!,
+        view: new Vector3(),
+        dx: 0,
+        dy: 0,
+        scale: 0,
+        distance: 0,
+      }
     })
     container.replaceChildren(...prints.map((print) => print.card))
     focused = -1
@@ -120,6 +135,31 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     rotation.premultiply(deltaRotation.setFromAxisAngle(axis, angle)).normalize()
     dirty = true
   }
+  // Camera samples arrive less often than display frames. Feed angular travel
+  // through two damped stages so neither a sample nor a pause causes a jump.
+  function steer(x: number, y: number) {
+    if (!visible || dragging || prints.length < 2) return
+    target = null
+    velocity.set(0, 0, 0)
+    if (reduced) return rotate(x, y)
+    pending.x += x
+    pending.y += y
+  }
+
+  function advanceHand(dt: number) {
+    stepAngle.copy(pending).add(glide)
+    const t = dt * 26
+    const decay = Math.exp(-t)
+    glide.addScaledVector(pending, t).multiplyScalar(decay)
+    pending.multiplyScalar(decay)
+    if (pending.lengthSq() + glide.lengthSq() < 1e-8) {
+      pending.set(0, 0)
+      glide.set(0, 0)
+    }
+    stepAngle.sub(pending).sub(glide)
+    rotate(stepAngle.x, stepAngle.y)
+  }
+
   function drag(x: number, y: number, now: number) {
     if (prints.length < 2) return
     if (!dragging) stop()
@@ -139,14 +179,25 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     if (!prints.length || container.hidden) return
     const p = (progress - 0.09) / 0.91
     const { center, radiusX, radiusY, stars } = galaxy
-    // Only the front cone is eligible. A small bias avoids flicker at a boundary.
-    const threshold = prints.length > 16 ? 0.925 : 0.875
-    let winner = -1
-    let best = threshold
+    // Measure angular proximity before projection. Even a sparse part of the
+    // sphere has a nearest print. Keep it selected through small hand tremors.
+    let winner = 0
+    let nearest = Infinity
+    for (let i = 0; i < prints.length; i++) {
+      const print = prints[i]
+      print.view.copy(print.place.direction).applyQuaternion(rotation)
+      print.distance = print.view.distanceTo(forward)
+      if (print.distance < nearest) {
+        nearest = print.distance
+        winner = i
+      }
+    }
+    const margin = 0.035
+    if (focused >= 0 && prints[focused].distance <= nearest + margin) winner = focused
+
     for (let i = 0; i < prints.length; i++) {
       const print = prints[i]
       const { place, view } = print
-      view.copy(place.direction).applyQuaternion(rotation)
       const z = view.z * place.radius
       const perspective = (1.74 * place.radius) / (2 - z)
       print.dx = radiusX * view.x * perspective
@@ -154,17 +205,24 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
       const depth = (z + 1.03) / 2.06
       const approach = Math.exp((view.z - 1) * 16)
       print.scale = 0.092 + 0.29 * depth ** 2 + 0.53 * approach + (prints.length < 14 ? 0.11 : 0)
-      const offAxis = Math.hypot(print.dx / radiusX, print.dy / radiusY)
-      const score = Math.min(view.z, 1 - 0.32 * offAxis * offAxis) + (i === focused ? 0.014 : 0)
-      if (score > best) {
-        winner = i
-        best = score
+      // Ease nearby projections into the central 30% of each screen axis.
+      // The continuous falloff lets two prints trade focus without teleporting
+      // either of them. Their positions on the 3D shell never change.
+      const gap = Math.max(0, print.distance - nearest - margin)
+      const t = Math.min(1, gap / 0.34)
+      const weight = 1 - t * t * (3 - 2 * t)
+      if (weight > 0) {
+        const x = 0.145 * w * Math.tanh(print.dx / (0.145 * w))
+        const y = h / 2 - center + 0.145 * h * Math.tanh((center + print.dy - h / 2) / (0.145 * h))
+        print.dx += (x - print.dx) * weight
+        print.dy += (y - print.dy) * weight
+        print.scale += Math.max(0, 0.8 - print.scale) * weight
       }
     }
-    if (winner >= 0 && !target) requested = winner
+    if (!target) requested = winner
     if (winner !== focused || !countLabel.textContent) {
       focused = winner
-      countLabel.textContent = (focused < 0 ? '—' : focused + 1) + ' / ' + prints.length
+      countLabel.textContent = focused + 1 + ' / ' + prints.length
     }
     for (let i = 0; i < prints.length; i++) {
       const { card, place, view, dx, dy } = prints[i]
@@ -211,6 +269,8 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
         target = null
       }
       dirty = true
+    } else if (pending.lengthSq() || glide.lengthSq()) {
+      advanceHand(dt)
     } else if (!dragging && velocity.lengthSq() > 0.0001) {
       const decay = Math.exp(-dt * 10)
       rotate((velocity.x * (1 - decay)) / 10, (velocity.y * (1 - decay)) / 10)
@@ -222,5 +282,5 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     dirty = false
     return true
   }
-  return { rebuild, resize, show, select, step, drag, release, advance, openFocused }
+  return { rebuild, resize, show, select, step, steer, drag, release, stop, advance, openFocused }
 }

@@ -400,6 +400,14 @@ textarea {
   top: 4%;
   right: 4%;
 }
+#viewer-guide {
+  position: absolute;
+  top: max(4%, env(safe-area-inset-top));
+  font-size: clamp(11px, 2.9vw, 13px);
+  letter-spacing: 0.06em;
+  color: #e0e2e6cf;
+  pointer-events: none;
+}
 figure {
   background: #fff9ec;
   color: #46321f;

@@ -1,3 +1,4 @@
+import type { AlbumGestures, AlbumMode } from './album-gestures'
 import { FilesetResolver, GestureRecognizer } from '@mediapipe/tasks-vision'
 import simdCode from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url'
 import simdBinary from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url'
@@ -5,6 +6,8 @@ import basicCode from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_
 import basicBinary from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_nosimd_internal.wasm?url'
 
 type Controls = {
+  album: AlbumGestures
+  mode: () => AlbumMode
   point: (x: number | null, now: number) => void
   setExpanded: (open: boolean) => void
   error: () => void
@@ -20,6 +23,7 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
   signal.addEventListener(
     'abort',
     () => {
+      controls.album.reset()
       cancelAnimationFrame(frame)
       video.pause()
       video.srcObject = null
@@ -67,6 +71,7 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
       const points = data.landmarks[0]
       const best = data.gestures[0]?.[0]
       const name = points && best?.score >= 0.5 ? best.categoryName : ''
+      controls.album.sample(controls.mode(), points, name, video.videoWidth / video.videoHeight, now)
       const toggle = name === 'Open_Palm' || name === 'Closed_Fist'
 
       // Keep tracking a lone index finger when its tilt briefly lowers the model score.
