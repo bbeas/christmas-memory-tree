@@ -8,6 +8,7 @@ import basicBinary from '../node_modules/@mediapipe/tasks-vision/wasm/vision_was
 type Controls = {
   album: AlbumGestures
   mode: () => AlbumMode
+  paused: () => boolean
   point: (x: number | null, now: number) => void
   setExpanded: (open: boolean) => void
   error: () => void
@@ -59,6 +60,8 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
   function read(now: number) {
     if (signal.aborted) return
     frame = requestAnimationFrame(read)
+    // Leave the main thread free for the return animation.
+    if (controls.paused()) return
     if (now - last < frameInterval - 1 || video.readyState < 2 || previousFrame === video.currentTime)
       return
     previousFrame = video.currentTime
@@ -71,12 +74,20 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
       const points = data.landmarks[0]
       const best = data.gestures[0]?.[0]
       const name = points && best?.score >= 0.5 ? best.categoryName : ''
-      controls.album.sample(controls.mode(), points, name, video.videoWidth / video.videoHeight, now)
       const toggle = name === 'Open_Palm' || name === 'Closed_Fist'
 
       // Keep tracking a lone index finger when its tilt briefly lowers the model score.
       const pointing = points && !toggle && (name === 'Pointing_Up' || isIndexRaised(points))
-      controls.point(pointing ? 1 - points[8].x : null, now)
+      const indexX = pointing ? 1 - points[8].x : null
+      controls.album.sample(
+        controls.mode(),
+        points,
+        name,
+        video.videoWidth / video.videoHeight,
+        now,
+        indexX,
+      )
+      controls.point(indexX, now)
 
       if (!toggle) {
         if (pointing || now - lastMatch > 85) candidate = ''

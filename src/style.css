@@ -396,9 +396,26 @@ textarea {
   justify-content: center;
   gap: 40px;
 }
+#viewer[inert]::backdrop {
+  opacity: 0;
+  transition: opacity 320ms ease-in-out;
+}
+#viewer[inert] > :not(figure) {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
 #viewer .dismiss {
   top: 4%;
   right: 4%;
+}
+#viewer[data-tap-zone='prev'] #prev,
+#viewer[data-tap-zone='next'] #next {
+  border-color: #fff9ec;
+  background: rgb(255 249 236 / 24%);
+  box-shadow:
+    0 0 0 4px #fff9ec26,
+    0 0 22px #fff9ec45;
+  transition: box-shadow 0.1s ease-out;
 }
 #viewer-guide {
   position: absolute;

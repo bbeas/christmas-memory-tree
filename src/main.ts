@@ -17,7 +17,7 @@ import {
   Trash2,
   TreePine,
 } from 'lucide'
-import { AlbumGestures } from './album-gestures'
+import { AlbumGestures, type TapZone } from './album-gestures'
 import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
 import { createTree, measure } from './scene'
@@ -37,10 +37,11 @@ const fingerTurn = new FingerTurn()
 const scene = createTree($('#tree'), $('#lights'))
 const orbit = createOrbit(openPhoto, reduced)
 const albumGestures = new AlbumGestures({
+  tapHint: showTapHint,
   steer: orbit.steer,
   stop: orbit.stop,
   pinch() {
-    if (viewer.open) viewer.close()
+    if (viewer.open) closePhoto()
     else if (!orbit.openFocused()) message('先把照片转到前方，亮起后再捏合')
   },
   page(delta) {
@@ -148,7 +149,14 @@ function animate(now: number) {
   requestAnimationFrame(animate)
   const dt = Math.min(0.08, (now - last) * 0.001)
   last = now
-  if (viewer.open || help.open) return
+  if (help.open) return
+  if (viewer.open) {
+    // Keep the landing position in sync after paging or resizing, while
+    // leaving the star field still for the rest of the viewing time.
+    if (!viewer.inert && orbit.advance(0, 1, layout))
+      scene.draw(reduced ? 0 : now * 0.001, turn, 1, true)
+    return
+  }
   turn += fingerTurn.advance(dt, reduced)
   progress = reduced
     ? Number(expanded)
@@ -199,12 +207,61 @@ $('#music').onclick = () => {
   button.innerHTML = playing ? '<i data-lucide="music-4"></i>' : '<i data-lucide="music-2"></i>'
   createIcons({ icons: iconSet })
 }
-document.querySelectorAll<HTMLElement>('.dismiss').forEach((button) => {
+document.querySelectorAll<HTMLElement>('.panel .dismiss').forEach((button) => {
   button.onclick = () => button.closest('dialog')!.close()
 })
+$('#viewer .dismiss').onclick = closePhoto
 viewer.onclick = (e) => {
-  if (e.target === viewer) viewer.close()
+  if (e.target === viewer) closePhoto()
 }
+viewer.oncancel = (event) => {
+  event.preventDefault()
+  closePhoto()
+}
+
+async function closePhoto() {
+  if (!viewer.open || viewer.inert) return
+  if (reduced) return viewer.close()
+
+  // Flush a page change that arrived in the same frame as the pinch.
+  if (orbit.advance(0, 1, layout)) scene.draw(last * 0.001, turn, 1, true)
+  const card = document.querySelector('.card.front')?.getBoundingClientRect()
+  const figure = $('figure')
+  const style = getComputedStyle(figure)
+  const start = { opacity: style.opacity, transform: style.transform }
+  figure.getAnimations().forEach((animation) => animation.cancel())
+  const dx = card ? card.x + card.width / 2 - layout.w / 2 : 0
+  const dy = card ? card.y + card.height / 2 - layout.h / 2 : 0
+  const scale = card
+    ? Math.min(0.85, card.width / figure.offsetWidth, card.height / figure.offsetHeight)
+    : 0.65
+  const end = `translate(${dx}px, ${dy}px) scale(${scale}) rotate(-5deg)`
+
+  viewer.inert = true
+  const exit = figure.animate([start, { opacity: 0, transform: end }], {
+    duration: 320,
+    easing: 'cubic-bezier(.4, 0, .2, 1)',
+    fill: 'forwards',
+  })
+  try {
+    await exit.finished
+  } finally {
+    viewer.close()
+    viewer.inert = false
+    exit.cancel()
+  }
+}
+function showTapHint(state: TapZone) {
+  const hints = {
+    idle: '竖起食指，在左右两侧向前轻点',
+    center: '左侧上一张 · 右侧下一张 · 捏合返回',
+    prev: '向前轻点看上一张 · 捏合返回',
+    next: '向前轻点看下一张 · 捏合返回',
+  }
+  viewer.dataset.tapZone = state
+  $('#viewer-guide').textContent = album().length < 2 ? '捏合返回' : hints[state]
+}
+
 function openPhoto(n: number) {
   if (files.disabled) return
   const direction = viewer.open ? Math.sign(n - index) : 0
@@ -219,8 +276,8 @@ function openPhoto(n: number) {
   $('#edit').hidden = $('#remove').hidden = !photo.blob
   $('#edit span').textContent = photo.note ? '改留言' : '写留言'
   $('#next').hidden = $('#prev').hidden = album().length < 2
-  $('#viewer-guide').textContent = album().length < 2 ? '捏合返回' : '左翻下一张 · 右翻上一张 · 捏合返回'
   if (!viewer.open) {
+    showTapHint('idle')
     albumGestures.reset()
     viewer.showModal()
   }
@@ -242,7 +299,7 @@ function openPhoto(n: number) {
 $('#prev').onclick = () => openPhoto(index - 1)
 $('#next').onclick = () => openPhoto(index + 1)
 window.onkeydown = (e) => {
-  if (files.disabled || note.open || confirmDelete.open || help.open) return
+  if (viewer.inert || files.disabled || note.open || confirmDelete.open || help.open) return
   if (expanded && !viewer.open && e.key === 'Enter' && !document.activeElement?.closest('button'))
     orbit.openFocused()
   if (e.key === 'Escape' && !viewer.open && expanded) setExpanded(false)
@@ -316,7 +373,15 @@ $('#delete').onclick = async () => {
 }
 
 function gestureBlocked() {
-  return document.hidden || files.disabled || !!drag || help.open || note.open || confirmDelete.open
+  return (
+    viewer.inert ||
+    document.hidden ||
+    files.disabled ||
+    !!drag ||
+    help.open ||
+    note.open ||
+    confirmDelete.open
+  )
 }
 
 function albumMode() {
@@ -372,7 +437,14 @@ $('#camera').onclick = async () => {
     if (signal.aborted) return
     await hands.start(
       stream,
-      { album: albumGestures, mode: albumMode, point, setExpanded: toggleFromHand, error: cameraError },
+      {
+        album: albumGestures,
+        mode: albumMode,
+        paused: () => viewer.inert,
+        point,
+        setExpanded: toggleFromHand,
+        error: cameraError,
+      },
       signal,
     )
     if (signal.aborted) return
