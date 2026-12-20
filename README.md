@@ -61,12 +61,21 @@ To share a custom album with visitors, replace `public/photos/1.jpg` through `pu
 
 ## Assets
 
+The green diamond and gold star theme is the default. Use the palette button in the upper right to switch between **松绿星纹** (green stars) and **雪夜木屋** (snowy village). The browser remembers your choice when local storage is available. Append `?bg=pattern` or `?bg=winter` to preview either theme.
+
 The project bundles the [MediaPipe Gesture Recognizer model](https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task) and synthesizes music with the Web Audio API. The background and sample photos were generated with ImageGen using the original prompts below.
 
 <details>
 <summary>Winter background · public/midnight.jpg</summary>
 
-Generate a seamless full bleed wide 16:9 landscape, background artwork for an interactive winter Christmas storybook. Premium hand painted mid-century European children's book endpaper illustration, rich matte gouache velvety ink and fine visible grain of risograph print on paper. Very simple, elegant, atmospheric and graphic. A tranquil Nordic winter forest clearing at BLUE HOUR, an enormous empty moonlit deep petrol blue sky gently gradating to dusty muted lighter mist blue on the horizon, dark midnight navy across the top. At bottom a few overlapping misty distant rolling hills of tiny ink blue fir silhouettes. Horizontal snowy ground at about 79 percent of canvas height, a gently curving open glade of dusky moonlit muted slate blue snow darkening to inky blue at bottom of canvas, a few barely visible sketchy grasses. Left and right edges framed by layered triangular fir trees in very dark pine green and teal painted in bold layered scalloped branches and small loose directional green dry brush strokes, tallest on far edges rising halfway up canvas. Central 53% of the composition completely open, clear empty over the distant blue fog, for a tree that will be added later. Only a few scattered tiny ivory snow dots in the sky like flecks of pale paint. Gentle dark vignette. Muted, subdued dark tones. No central tree, no subject, no moon, no star shapes, no streaks, no people, no buildings, no mountains, no words, no lettering, no watermarks, no frame.
+一幅横向 16:9 满版的复古冬夜手绘插画，用作圣诞回忆相册的整屏背景。像从旧相册里找到的一张 1960 年代北欧圣诞贺卡，安静、亲切、带一点怀旧的孤独感。手绘水粉叠上细腻彩铅，哑光旧纸纤维、干刷边缘和轻微的套色印刷颗粒，看得见画家概括而生动的笔触。画面上方约四分之三是开阔、深邃、偏暗的靛蓝普鲁士蓝夜空，层次柔和，几颗极小而疏落的星点，一点淡淡的蓝紫色云痕。远方天际只有一线灰粉杏色的冬日余晖。下方四分之一是起伏的积雪山坡与层层远山，深松绿色的高大冷杉和几根细裸枝从左右外缘探入，形状不对称。左下角山坡上几栋小小的暗砖红色山间木屋，屋顶覆盖着雪，手画的窗格透出几盏蜂蜜色暖灯，一缕细细的炊烟。右侧远处零星几盏灯，深蓝雪影，少量细小落雪。画面中心从上到下保持大片深蓝、安静、低对比的负空间，尤其正中央百分之五十的区域，留给网页后续叠加的发光粒子树，图片本身不要画出这棵树。所有有趣的细节只在下方两侧，中央地面是暗蓝色的空雪地。整体是印刷精美的老绘本扉页，温柔克制的色彩，扁平而有空间层次。无月亮，无极光，无耀眼亮光，无密集星群，无居中物件，无人物，无装饰圣诞树，无文字，无边框，无水印，无界面。
+
+</details>
+
+<details>
+<summary>Green diamond and gold star pattern · public/pine-stars.jpg</summary>
+
+Full-bleed 16:9 wide landscape image of a vintage surface pattern, as if looking straight down at one flat pristine sheet of beautifully printed old Christmas wrapping paper. Background artwork only. Rich dark forest pine green, slightly olive moss undertone, with a wonderfully tactile softly mottled gouache and fine paper grain. A very subtle tone-on-tone repeating harlequin pattern covers the entire paper edge to edge: tall narrow vertically elongated diamonds about 1.65 times as tall as wide, about 17 full diamonds across the width, alternating two EXTREMELY close shades of deep pine green (less than 6% contrast), softly imperfect faded block-printed edges, no linework. Over this, sparsely scatter around 38 TINY elegant muted antique gold eight-pointed north stars, understated little woodcut ink stamps with tapering elongated rays and subtle alternating facets, varying in size from very small pinpricks to a few a little larger (largest star diameter 1.7% of canvas width). An airy, playful, evenly spaced but irregular staggered pattern like a mid-century Scandinavian book endpaper. Keep lots of space between the stars, especially in the middle third, with the green diamond rhythm continuing uninterrupted throughout. Restrained matte ink with a hint of aged brass, no glow, no sparkles around them. The whole image only consists of this dark green patterned paper and the small gold stars. Absolutely flat design with uniform light and color across the page, no folds, shadows, vignette, frame, lettering, watermark, mockup, decorative border, objects, landscape, trees, snow, sky or scenery.
 
 </details>
 

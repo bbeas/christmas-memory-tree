@@ -1,6 +1,7 @@
 import './style.css'
 import {
   createIcons,
+  Palette,
   CircleHelp,
   ImagePlus,
   Mouse,
@@ -25,6 +26,43 @@ import { playMusic, stopMusic } from './music'
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const world = $('#world')
+const themeButton = $('#theme')
+const themeKey = 'luminous-memories.theme'
+
+function initialTheme() {
+  const preview = new URLSearchParams(location.search).get('bg')
+  if (preview === 'pattern' || preview === 'winter') return preview
+  try {
+    return localStorage.getItem(themeKey) === 'winter' ? 'winter' : 'pattern'
+  } catch {
+    return 'pattern'
+  }
+}
+
+function applyTheme(theme: 'pattern' | 'winter') {
+  const green = theme === 'pattern'
+  world.classList.toggle('pattern', green)
+  themeButton.title = green ? '切换主题 · 雪夜木屋' : '切换主题 · 松绿星纹'
+  themeButton.setAttribute('aria-label', themeButton.title)
+  $('meta[name="theme-color"]').setAttribute('content', green ? '#192f17' : '#020916')
+}
+
+applyTheme(initialTheme())
+themeButton.onclick = () => {
+  const theme = world.classList.contains('pattern') ? 'winter' : 'pattern'
+  applyTheme(theme)
+  const url = new URL(location.href)
+  if (url.searchParams.has('bg')) {
+    url.searchParams.set('bg', theme)
+    history.replaceState(history.state, '', url)
+  }
+  try {
+    localStorage.setItem(themeKey, theme)
+  } catch {
+    // The current page still supports switching when storage is blocked.
+  }
+}
+
 const igniteButton = $('#ignite')
 const manual = $('#manual')
 const cameraButton = $('#camera')
@@ -72,6 +110,7 @@ let index = 0,
 let camera: AbortController | undefined
 
 const iconSet = {
+  Palette,
   CircleHelp,
   ImagePlus,
   Mouse,

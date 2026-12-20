@@ -11,7 +11,8 @@
     <title>Luminous Memories</title>
   </head>
   <body>
-    <main id="world" inert>
+    <main id="world" class="pattern" inert>
+      <div class="pattern-paper" aria-hidden="true"></div>
       <canvas id="tree" aria-hidden="true"></canvas>
       <canvas id="lights" aria-hidden="true"></canvas>
       <section id="photos" aria-label="树上的回忆"></section>
@@ -38,6 +39,7 @@
             <rect class="mute-line" x="0.5" y="10.5" width="23" height="2" rx="1" />
           </svg>
         </button>
+        <button id="theme" class="circle" aria-label="切换主题"><i data-lucide="palette"></i></button>
         <button id="help" class="circle" aria-label="操作指南"><i data-lucide="circle-help"></i></button>
         <button id="add" aria-label="添加照片">
           <i data-lucide="image-plus"></i><span>添加照片</span>

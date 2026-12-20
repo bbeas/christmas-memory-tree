@@ -30,15 +30,27 @@ body {
   overflow: hidden;
 }
 #world {
+  isolation: isolate;
   background:
-    linear-gradient(180deg, #01091424, transparent 36%, transparent 73%, #00141fba),
-    url('/midnight.jpg') center/100% 100%;
+    linear-gradient(180deg, #080f213d, transparent 35%, transparent 77%, #08132bbd),
+    url('/midnight.jpg') center/100% 100% no-repeat;
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
 #world:active {
   cursor: grabbing;
+}
+.pattern-paper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #192f17 url('/pine-stars.jpg') center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 0.35s ease-in-out;
+}
+#world.pattern .pattern-paper {
+  opacity: 1;
 }
 #world.over-light {
   cursor: pointer;
@@ -48,18 +60,27 @@ body {
 .sky {
   pointer-events: none;
 }
-#world::before {
+#world::before,
+.pattern-paper::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #01091485, #03203699 55%, #00141fcc);
   opacity: 0;
   transition: opacity 0.9s;
 }
-#world.expanded::before {
+#world::before {
+  z-index: -2;
+  background: linear-gradient(180deg, #01091485, #03203699 55%, #00141fcc);
+}
+.pattern-paper::before {
+  background: #04150885;
+}
+#world.expanded::before,
+#world.expanded .pattern-paper::before {
   opacity: 1;
 }
-#world[inert]::before {
+#world[inert]::before,
+#world[inert] .pattern-paper::before {
   opacity: 0.67;
 }
 #gestures.start,
@@ -152,7 +173,9 @@ body {
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  #world::before {
+  #world::before,
+  .pattern-paper,
+  .pattern-paper::before {
     transition: none;
   }
 }
@@ -565,12 +588,31 @@ figcaption {
   letter-spacing: 0.1em;
   font-size: 14px;
 }
-@media (max-width: 800px) {
+@media (orientation: portrait) {
+  /* Keep the printed stars clear of the tree topper. */
+  .pattern-paper {
+    background-position: 61% center;
+  }
+  /* Extend the clear sky above the village without stretching the cabins. */
   #world {
+    background-position: center, center 3%;
     background-size:
       100% 100%,
-      126% 100%;
+      auto 160%;
   }
+  #world::after {
+    content: '';
+    position: absolute;
+    z-index: -3;
+    inset: auto 0 0;
+    height: max(54%, 66vw);
+    background:
+      linear-gradient(transparent 76%, #08132bd9),
+      url('/midnight.jpg') 7% bottom/auto 100% no-repeat;
+    mask-image: linear-gradient(transparent, black 46%);
+  }
+}
+@media (max-width: 800px) {
   header {
     top: max(19px, env(safe-area-inset-top));
     left: 4%;
@@ -667,6 +709,14 @@ figcaption {
     bottom: 1%;
   }
 }
+@media (max-width: 420px) {
+  h1 {
+    font-size: 5.5vw;
+  }
+  nav {
+    gap: 4px;
+  }
+}
 @media (max-width: 360px) {
   .tools {
     gap: 4px;
@@ -683,9 +733,6 @@ figcaption {
   }
   #next {
     right: 2%;
-  }
-  nav {
-    gap: 4px;
   }
   #gestures:not(.start) #camera,
   #add,
