@@ -274,10 +274,22 @@ footer {
   }
 }
 .card.front .print {
-  box-shadow: 0 14px 42px #03101377;
+  box-shadow:
+    0 14px 42px #03101399,
+    0 0 32px #ffdf923b;
+  cursor: zoom-in;
 }
 .card:not(.front):hover .print {
   transform: translateY(-5px);
+}
+@media (hover: hover) {
+  .card.distant:hover .print {
+    transform: scale(1.38);
+  }
+  .card.distant:hover {
+    opacity: 1 !important;
+    filter: none !important;
+  }
 }
 #message {
   position: fixed;

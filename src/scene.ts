@@ -222,7 +222,14 @@ function makeCloud(photoCount: number, density: number) {
 }
 
 // Project only when the view, rotation or transition changes. Idle shimmer runs in the shader.
-function project(grains: Grain[], data: Float32Array, view: Layout, angle: number, p: number) {
+function project(
+  grains: Grain[],
+  data: Float32Array,
+  view: Layout,
+  angle: number,
+  p: number,
+  gpu: boolean,
+) {
   const { w, h, top, height } = view
   const scale = Math.max(0.65, Math.min(1.55, height / 620))
   const width = Math.min(height, w * 1.07)
@@ -236,7 +243,7 @@ function project(grains: Grain[], data: Float32Array, view: Layout, angle: numbe
     const y = top + height * (source.y + z * 0.083)
     const lateral = x * (star ? height : width)
     const depth = Math.max(0.21, Math.min(1, 0.87 + z * 1.47))
-    const anchor = grains[i].cluster >= 0 ? view.galaxy.stars[grains[i].cluster] : undefined
+    const anchor = !gpu && grains[i].cluster >= 0 ? view.galaxy.stars[grains[i].cluster] : undefined
     const skyX = sky.x + (anchor?.x ?? 0)
     const skyY = sky.y + (anchor?.y ?? 0)
     const near = sky.z
@@ -262,6 +269,7 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
   const scene = new Scene()
   const geometry = new BufferGeometry()
   const uniforms = {
+    centers: { value: new Float32Array(clusterCount * 2) },
     screenSize: { value: [0, 0] },
     pixel: { value: 1 },
     time: { value: 0 },
@@ -277,7 +285,8 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
       uniform vec2 screenSize;
       uniform float pixel, time, progress;
       attribute vec4 projected;
-      attribute vec3 style;
+      attribute vec4 style;
+      uniform vec2 centers[${clusterCount}];
       varying vec4 light;
       varying float halo;
       varying float radius;
@@ -286,6 +295,12 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
         float depth=style.z;
         float beat=sin(time*(.68+depth)+phase);
         vec2 shift=vec2(sin(time*.21+phase),cos(time*.17+phase))*progress*(2.+depth*12.);
+        // The moving dust uses the same interpolation as the CPU projection.
+        if (style.w >= 0. && progress > 0.) {
+          vec2 c=centers[int(style.w)]*screenSize;
+          float spin=progress*(1.-progress);
+          shift+=c*(progress+spin*(depth-.35))+vec2(-c.y,c.x)*spin*(.35+depth*.39);
+        }
         vec2 uv=(projected.xy+shift)/screenSize;
         gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
         float energy=projected.w*(.88+.12*beat);
@@ -316,10 +331,10 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
   return {
     setGrains(grains: Grain[], data: Float32Array) {
       geometry.dispose()
-      const style = new Float32Array(grains.length * 3)
-      grains.forEach((g, i) => style.set([g.warmth, g.phase, g.sky.z], i * 3))
+      const style = new Float32Array(grains.length * 4)
+      grains.forEach((g, i) => style.set([g.warmth, g.phase, g.sky.z, g.cluster], i * 4))
       geometry.setAttribute('projected', new BufferAttribute(data, 4))
-      geometry.setAttribute('style', new BufferAttribute(style, 3))
+      geometry.setAttribute('style', new BufferAttribute(style, 4))
       geometry.setDrawRange(0, grains.length)
     },
     resize({ w, h }: Layout, scale: number) {
@@ -328,7 +343,11 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
       renderer.setPixelRatio(scale)
       renderer.setSize(w, h, false)
     },
-    draw(time: number, p: number, changed: boolean) {
+    draw(time: number, p: number, changed: boolean, view: Layout) {
+      view.galaxy.stars.forEach(({ x, y }, i) => {
+        uniforms.centers.value[i * 2] = x
+        uniforms.centers.value[i * 2 + 1] = y
+      })
       if (changed) geometry.getAttribute('projected').needsUpdate = true
       uniforms.time.value = time
       uniforms.progress.value = p
@@ -406,11 +425,11 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
     renderer.setGrains(grains, data)
     lastProgress = -1
   }
-  function draw(time: number, angle: number, p: number) {
+  function draw(time: number, angle: number, p: number, moved: boolean) {
     if (!grains.length) return
-    const changed = angle !== lastAngle || p !== lastProgress
+    const changed = angle !== lastAngle || p !== lastProgress || (!gl && p > 0 && moved)
     if (changed) {
-      project(grains, data, view, angle, p)
+      project(grains, data, view, angle, p, !!gl)
       lastAngle = angle
       lastProgress = p
       projected.length = 0
@@ -423,7 +442,7 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
         }
       }
     }
-    if (changed || time !== 0) renderer.draw(time, p, changed)
+    if (changed || moved || time !== 0) renderer.draw(time, p, changed, view)
   }
   return {
     resize,

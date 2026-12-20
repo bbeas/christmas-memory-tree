@@ -81,28 +81,32 @@ function refresh() {
   scene.setPhotos(album().length)
   orbit.rebuild(index)
 }
-let drag: { id: number; x: number; angle: number; moved: boolean } | undefined
+let drag: { id: number; x: number; y: number; angle: number; moved: boolean } | undefined
 let suppressClick = false
 world.onpointerdown = (e) => {
   if (drag || e.button !== 0) return
   fingerTurn.reset()
   suppressClick = false
-  drag = { id: e.pointerId, x: e.clientX, angle: turn, moved: false }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, angle: turn, moved: false }
 }
 world.onpointermove = (e) => {
   if (!drag || drag.id !== e.pointerId) return
   const dx = e.clientX - drag.x
-  if (!drag.moved && Math.abs(dx) < 5) return
+  const dy = e.clientY - drag.y
+  if (!drag.moved && (expanded ? Math.hypot(dx, dy) : Math.abs(dx)) < 5) return
   drag.moved = true
   world.setPointerCapture(e.pointerId)
-  if (expanded) orbit.drag(dx)
-  else turn = drag.angle + dx * 0.009
+  if (expanded) {
+    orbit.drag(dx / layout.galaxy.radiusX, dy / layout.galaxy.radiusY, e.timeStamp)
+    drag.x = e.clientX
+    drag.y = e.clientY
+  } else turn = drag.angle + dx * 0.009
 }
 function endDrag(e: PointerEvent) {
   if (!drag || e.pointerId !== drag.id) return
   suppressClick = drag.moved
   drag = undefined
-  orbit.release()
+  orbit.release(e.timeStamp)
 }
 window.addEventListener('pointerup', endDrag)
 window.addEventListener('pointercancel', endDrag)
@@ -136,18 +140,18 @@ function animate(now: number) {
     ? Number(expanded)
     : Math.max(0, Math.min(1, progress + dt * (expanded ? 0.78 : -0.99)))
   const p = progress * progress * (3 - 2 * progress)
-  scene.draw(reduced ? 0 : now * 0.001, turn, p)
-  orbit.advance(dt, p, layout)
+  const moved = orbit.advance(dt, p, layout)
+  scene.draw(reduced ? 0 : now * 0.001, turn, p, moved)
 }
 requestAnimationFrame(animate)
 
 function hint() {
   $('#guide').textContent = cameraActive
     ? expanded
-      ? '拖动浏览 · 点击照片查看 · 握拳收起'
+      ? '拖动旋转 · 点击亮起的照片 · 握拳收起'
       : '食指左右移动旋转 · 张掌展开回忆'
     : expanded
-      ? '左右拖动浏览 · 点击中央照片放大'
+      ? '自由拖动旋转 · 点击前方亮起的照片放大'
       : '拖动旋转圣诞树 · 点击灯光展开回忆'
   $('.hint svg').style.display = expanded || cameraActive ? 'none' : ''
 }
@@ -188,7 +192,7 @@ viewer.onclick = (e) => {
 function openPhoto(n: number) {
   if (files.disabled) return
   index = (n + album().length) % album().length
-  orbit.select(index)
+  if (viewer.open) orbit.select(index)
   const photo = album()[index]
   const img = $<HTMLImageElement>('#full')
   img.src = photo.url
@@ -212,6 +216,8 @@ $('#prev').onclick = () => openPhoto(index - 1)
 $('#next').onclick = () => openPhoto(index + 1)
 window.onkeydown = (e) => {
   if (files.disabled || note.open || confirmDelete.open || help.open) return
+  if (expanded && !viewer.open && e.key === 'Enter' && !document.activeElement?.closest('button'))
+    orbit.openFocused()
   if (e.key === 'Escape' && !viewer.open && expanded) setExpanded(false)
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     const delta = e.key === 'ArrowLeft' ? -1 : 1

@@ -21,7 +21,7 @@ The interface is in Chinese. The labels below match the buttons in the app.
 
 1. **Rotate the tree.** Drag left or right with a mouse or finger.
 2. **Open the album.** Select a glowing light or choose **展开回忆** (Open memories).
-3. **Browse photos.** Drag left or right to browse, or select any photo to bring it to the center. Select the center photo to enlarge it. Use the left and right arrow keys to move between photos.
+3. **Browse photos.** Drag in any direction to turn the star field. Each print keeps its place in 3D space. Click the highlighted photo near the front to enlarge it. Click another photo to rotate it into view, or use the left and right arrow keys.
 4. **Return to the tree.** Press `Esc` to close an enlarged photo, then press it again or choose **收起回忆** (Close memories).
 
 ### Add your own photos
