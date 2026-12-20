@@ -58,7 +58,7 @@ type Grain = {
   power: number
   warmth: number
   phase: number
-  fixed: boolean
+  star: boolean
   lamp: boolean
 }
 
@@ -69,13 +69,13 @@ function makeCloud(photoCount: number, density: number) {
   const grains: Grain[] = []
   const markers = lamps(photoCount)
 
-  function add(source: Vector3, radius: number, power: number, fixed = false, lamp = false) {
+  function add(source: Vector3, radius: number, power: number, star = false, lamp = false) {
     // Place some stars in a loose, slanted cloud, with the rest at all depths across the sky.
     const x = random() * 1.08 - 0.54
     const band = 0.44 - x * 0.59 + 0.11 * Math.sin(7 * x) + noise() * (0.15 + random() * 0.25)
     const y = random() < 0.36 ? band : random() * 1.08 - 0.04
     const sky = new Vector3(x, y, random() ** 3)
-    grains.push({ source, sky, radius, power, warmth: random(), phase: random() * tau, fixed, lamp })
+    grains.push({ source, sky, radius, power, warmth: random(), phase: random() * tau, star, lamp })
   }
 
   // A wider lower canopy needs more grains per unit of height than the narrow crown.
@@ -149,23 +149,27 @@ function makeCloud(photoCount: number, density: number) {
     add(point, 0.42 + random() ** 4 * 1.12, 0.36 + random() * 0.73)
   }
 
-  // Sample each triangle of the five-point crown; its grains also fly into the field.
-  for (let i = 0; i < 1580 * density; i++) {
-    const corner = i % 10
-    const a = (corner * tau) / 10
-    const b = a + tau / 10
-    const t = random(),
-      r = Math.sqrt(random()) * 0.039
-    const ra = r * (1 - t) * (corner % 2 ? 0.46 : 1)
-    const rb = r * t * (corner % 2 ? 1 : 0.46)
-    const x = Math.sin(a) * ra + Math.sin(b) * rb
-    const y = -Math.cos(a) * ra - Math.cos(b) * rb
-    add(
-      new Vector3(x + noise() * 0.0017, y + noise() * 0.0017, 0),
-      0.33 + 0.65 * random(),
-      0.46 + random() * 0.53,
-      true,
-    )
+  // Five uneven sprays of stardust, with a soft core and a few sparks beyond each tip.
+  const rays = [
+    // angle from vertical, length, sideways bend, depth at the tip
+    [0.08, 0.051, -0.003, 0.002],
+    [1.21, 0.043, 0.002, -0.007],
+    [2.45, 0.039, -0.003, 0.008],
+    [3.72, 0.048, 0.004, -0.005],
+    [5.09, 0.044, -0.002, 0.006],
+  ]
+  for (const [angle, length, bend, depth] of rays) {
+    const sin = Math.sin(angle),
+      cos = Math.cos(angle)
+    for (let i = 0; i < 370 * density; i++) {
+      const u = 1 - random() ** 0.66
+      const scatter = 0.002 + random() ** 8 * 0.016
+      const along = u * length + noise() * scatter
+      const across = bend * Math.sin(Math.PI * u) + noise() * (0.026 * (1 - u) ** 1.5 + scatter)
+      const z = depth * u + noise() * (0.015 - 0.011 * u + scatter)
+      const point = new Vector3(sin * along + cos * across, -cos * along + sin * across, z)
+      add(point, 0.36 + 0.64 * random(), 0.44 + random() * 0.54, true)
+    }
   }
 
   // Keep the original photo hit positions. A compact knot of sparks marks each one.
@@ -189,18 +193,20 @@ function project(grains: Grain[], data: Float32Array, view: Layout, angle: numbe
     cos = Math.cos(angle)
   const spin = p * (1 - p)
   for (let i = 0; i < grains.length; i++) {
-    const { source, sky, radius, power, phase, lamp, fixed } = grains[i]
-    const x = fixed ? source.x : source.x * cos + source.z * sin
-    const z = fixed ? 0 : source.z * cos - source.x * sin
+    const { source, sky, radius, power, phase, lamp, star } = grains[i]
+    const x = source.x * cos + source.z * sin
+    const z = source.z * cos - source.x * sin
     const y = top + height * (source.y + z * 0.083)
-    const lateral = x * (fixed ? height : width)
+    const lateral = x * (star ? height : width)
     const depth = Math.max(0.21, Math.min(1, 0.87 + z * 1.47))
     const near = sky.z
     const t = p + spin * (near - 0.35)
     const drift = spin * (0.35 + near * 0.39)
     const startSize = radius * scale * (0.88 + depth * 0.15)
     const endSize = (0.25 + near ** 3 * 1.11) * scale
-    const startLight = power * (lamp && z < -0.03 ? 0.12 : depth)
+    const light = lamp && z < -0.03 ? 0.12 : depth
+    // Limit the brightness where the star's particles overlap in profile.
+    const startLight = power * light * (star ? 0.55 + 0.45 * Math.abs(cos) : 1)
     const endLight = (0.047 + 0.53 * near ** 2) * (0.73 + 0.27 * Math.sin(phase))
     const offset = i * 4
     data[offset] = w * 0.5 + lateral * (1 - t) + sky.x * w * t - (sky.y - 0.5) * h * drift
