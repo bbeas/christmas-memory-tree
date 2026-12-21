@@ -31,9 +31,6 @@ body {
 }
 #world {
   isolation: isolate;
-  background:
-    linear-gradient(180deg, #080f213d, transparent 35%, transparent 77%, #08132bbd),
-    url('/midnight.jpg') center/100% 100% no-repeat;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -41,16 +38,40 @@ body {
 #world:active {
   cursor: grabbing;
 }
-.pattern-paper {
+.paper {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: #192f17 url('/pine-stars.jpg') center / cover no-repeat;
+  z-index: -2;
+  pointer-events: none;
   opacity: 0;
+  transition: opacity 0s 0.35s;
+}
+.paper.active {
+  z-index: -1;
+  opacity: 1;
   transition: opacity 0.35s ease-in-out;
 }
-#world.pattern .pattern-paper {
-  opacity: 1;
+.paper[data-bg='pattern'] {
+  background: #192f17 url('/pine-stars.jpg') center / cover no-repeat;
+  --shade: #04150885;
+}
+.paper[data-bg='mist'] {
+  --focus: 46% 88%;
+  --axis: 180deg;
+  background:
+    linear-gradient(var(--axis), #3c142482, transparent 22%, transparent 74%, #3c14248f),
+    radial-gradient(ellipse var(--focus), #391828ad 8%, #45203380 42%, transparent 100%),
+    #b85f3b url('/warm-mist.jpg') center / cover no-repeat;
+  --shade: #30182785;
+}
+#world:has(.paper[data-bg='mist'].active) .sky {
+  opacity: 0;
+}
+.paper[data-bg='winter'] {
+  background:
+    linear-gradient(180deg, #080f213d, transparent 35%, transparent 77%, #08132bbd),
+    url('/midnight.jpg') center/100% 100% no-repeat;
+  --shade: linear-gradient(180deg, #01091485, #03203699 55%, #00141fcc);
 }
 #world.over-light {
   cursor: pointer;
@@ -60,27 +81,18 @@ body {
 .sky {
   pointer-events: none;
 }
-#world::before,
-.pattern-paper::before {
+.paper::before {
   content: '';
   position: absolute;
   inset: 0;
+  background: var(--shade);
   opacity: 0;
   transition: opacity 0.9s;
 }
-#world::before {
-  z-index: -2;
-  background: linear-gradient(180deg, #01091485, #03203699 55%, #00141fcc);
-}
-.pattern-paper::before {
-  background: #04150885;
-}
-#world.expanded::before,
-#world.expanded .pattern-paper::before {
+#world.expanded .paper::before {
   opacity: 1;
 }
-#world[inert]::before,
-#world[inert] .pattern-paper::before {
+#world[inert] .paper::before {
   opacity: 0.67;
 }
 #gestures.start,
@@ -173,9 +185,9 @@ body {
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  #world::before,
-  .pattern-paper,
-  .pattern-paper::before {
+  .paper,
+  .paper.active,
+  .paper::before {
     transition: none;
   }
 }
@@ -590,20 +602,28 @@ figcaption {
 }
 @media (orientation: portrait) {
   /* Keep the printed stars clear of the tree topper. */
-  .pattern-paper {
+  .paper[data-bg='pattern'] {
     background-position: 61% center;
   }
+  .paper[data-bg='mist'] {
+    --focus: 66% 92%;
+    --axis: 270deg;
+    inset: 50% auto auto 50%;
+    width: 100dvh;
+    height: 100vw;
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
   /* Extend the clear sky above the village without stretching the cabins. */
-  #world {
+  .paper[data-bg='winter'] {
     background-position: center, center 3%;
     background-size:
       100% 100%,
       auto 160%;
   }
-  #world::after {
+  .paper[data-bg='winter']::after {
     content: '';
     position: absolute;
-    z-index: -3;
+    z-index: -1;
     inset: auto 0 0;
     height: max(54%, 66vw);
     background:

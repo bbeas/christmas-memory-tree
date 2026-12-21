@@ -28,29 +28,34 @@ const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
 const world = $('#world')
 const themeButton = $('#theme')
 const themeKey = 'luminous-memories.theme'
+const themes = Array.from(world.querySelectorAll<HTMLElement>('.paper[data-bg]'))
 
-function initialTheme() {
-  const preview = new URLSearchParams(location.search).get('bg')
-  if (preview === 'pattern' || preview === 'winter') return preview
+function initialThemeIndex() {
+  const id = new URLSearchParams(location.search).get('bg')
+  const preview = themes.findIndex(theme => theme.dataset.bg === id)
+  if (preview >= 0) return preview
   try {
-    return localStorage.getItem(themeKey) === 'winter' ? 'winter' : 'pattern'
+    const saved = localStorage.getItem(themeKey)
+    return Math.max(0, themes.findIndex(theme => theme.dataset.bg === saved))
   } catch {
-    return 'pattern'
+    return 0
   }
 }
 
-function applyTheme(theme: 'pattern' | 'winter') {
-  const green = theme === 'pattern'
-  world.classList.toggle('pattern', green)
-  themeButton.title = green ? '切换主题 · 雪夜木屋' : '切换主题 · 松绿星纹'
+let themeIndex = initialThemeIndex()
+function applyTheme() {
+  themes.forEach((theme, i) => theme.classList.toggle('active', i === themeIndex))
+  const next = themes[(themeIndex + 1) % themes.length]
+  themeButton.title = `切换主题 · ${next.dataset.name}`
   themeButton.setAttribute('aria-label', themeButton.title)
-  $('meta[name="theme-color"]').setAttribute('content', green ? '#192f17' : '#020916')
+  $('meta[name="theme-color"]').setAttribute('content', themes[themeIndex].dataset.color!)
 }
 
-applyTheme(initialTheme())
+applyTheme()
 themeButton.onclick = () => {
-  const theme = world.classList.contains('pattern') ? 'winter' : 'pattern'
-  applyTheme(theme)
+  themeIndex = (themeIndex + 1) % themes.length
+  applyTheme()
+  const theme = themes[themeIndex].dataset.bg!
   const url = new URL(location.href)
   if (url.searchParams.has('bg')) {
     url.searchParams.set('bg', theme)
