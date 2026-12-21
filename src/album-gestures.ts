@@ -39,34 +39,48 @@ class Stroke {
 class TapSignal {
   private rest = 0
   private value = 0
+  travel = 0
+  confirmed = false
 
-  constructor(private threshold: number) {}
+  constructor(private pageThreshold: number, private lightThreshold: number) {}
 
   reset(value: number) {
     this.rest = this.value = value
+    this.travel = 0
+    this.confirmed = false
   }
 
-  sample(value: number, blend: number, drift: number, pressed: boolean) {
+  sample(value: number, blend: number, drift: number, pressed: boolean, lighting: boolean) {
+    const before = this.value
     this.value += (value - this.value) * blend
     const change = this.value - this.rest
-    if (!pressed) this.rest += change * (change < 0 ? blend : drift)
-    return change / this.threshold
+    if (!pressed) {
+      // A single low reading must not turn the return to neutral into a tap.
+      const drop = lighting ? change : Math.min(0, Math.max(before - this.rest, change))
+      this.rest += change < 0 ? drop * blend : change * drift
+    }
+    // Either frame can be the peak if both show motion along this axis.
+    const previous = this.travel
+    this.travel = change / (lighting ? this.lightThreshold : this.pageThreshold)
+    this.confirmed = Math.max(this.travel, previous) >= 1 && Math.min(this.travel, previous) >= 0.48
   }
 
   release() {
-    this.rest = this.value
+    this.reset(this.value)
   }
 }
 
 // Use a forward tap anywhere to light the tree, or in a side zone to turn pages.
 class IndexTap {
   private zone: TapZone = 'idle'
-  private tilt = new TapSignal(0.11)
-  private growth = new TapSignal(0.055)
-  private shortening = new TapSignal(0.12)
-  private pressed = false
+  private tilt = new TapSignal(0.088, 0.077)
+  private growth = new TapSignal(0.055, 0.0275)
+  private shortening = new TapSignal(0.12, 0.084)
+  private held?: TapSignal
+  private releasing = false
   private peak = 0
   private lastPointing = -Infinity
+  private lastPage = -Infinity
 
   constructor(private controls: Controls) {}
 
@@ -91,10 +105,10 @@ class IndexTap {
     pointing: boolean,
   ) {
     // The first frame after acquiring a hand often underestimates palm size.
-    // Use the next tracked frame as the reference for a gentle lighting tap.
+    // Use the next tracked frame as the reference, including after occlusion.
     const acquired = this.lastPointing === -Infinity
     if (pointing) this.lastPointing = now
-    if (zone === 'ignite' && acquired) return
+    if (acquired) return
     // Log ratios keep sensitivity independent of distance from the camera.
     const scale = Math.log(size)
     const curl = Math.log(size / Math.max(length, size * 0.25))
@@ -104,7 +118,8 @@ class IndexTap {
       this.tilt.reset(angle)
       this.growth.reset(scale)
       this.shortening.reset(curl)
-      this.pressed = false
+      this.held = undefined
+      this.releasing = false
       return
     }
     if (zone === 'center') return
@@ -112,29 +127,46 @@ class IndexTap {
     // A light tap can tilt the finger, shorten its visible length or move
     // the whole hand toward the camera. Use the strongest signal only once.
     const blend = 1 - Math.exp(-dt / 17)
-    const drift = 1 - Math.exp(-dt / 480)
-    // Lighting is a single, deliberate action. Accept a smaller push here
-    // without making repeated photo paging more sensitive to hand tremor.
     const lighting = zone === 'ignite'
-    const tilt = this.tilt.sample(angle, blend, drift, this.pressed)
-    const growth = this.growth.sample(scale, blend, drift, this.pressed)
-    const shortening = this.shortening.sample(curl, blend, drift, this.pressed)
-    const travel = lighting
-      ? Math.max(tilt / 0.7, growth / 0.5, shortening / 0.7)
-      : Math.max(tilt, growth, shortening)
-    if (this.pressed) {
-      this.peak = Math.max(this.peak, travel)
-      if (travel > 0.45 && this.peak - travel < 0.8) return
-      this.pressed = false
-      this.tilt.release()
-      this.growth.release()
-      this.shortening.release()
-    } else if (travel >= 1) {
-      this.pressed = true
-      this.peak = travel
-      if (zone === 'ignite') this.controls.ignite()
-      else this.controls.page(zone === 'prev' ? -1 : 1)
+    const drift = 1 - Math.exp(-dt / (lighting ? 480 : 210))
+    const { tilt, growth, shortening } = this
+    tilt.sample(angle, blend, drift, !!this.held, lighting)
+    growth.sample(scale, blend, drift, !!this.held, lighting)
+    shortening.sample(curl, blend, drift, !!this.held, lighting)
+    if (lighting) {
+      if (Math.max(tilt.travel, growth.travel, shortening.travel) >= 1) this.controls.ignite()
+      return
     }
+
+    if (this.held) {
+      // Judge release on the axis that triggered the page. A change in palm
+      // size should not keep a retracted fingertip pressed.
+      const travel = this.held.travel
+      this.peak = Math.max(this.peak, travel)
+      // Require a real withdrawal, not a partial rebound or a one-frame dip.
+      const withdrawn = travel <= Math.max(0.45, this.peak * 0.4)
+      if (!withdrawn || !this.releasing) {
+        this.releasing = withdrawn
+        return
+      }
+      this.held = undefined
+      this.releasing = false
+      tilt.release()
+      growth.release()
+      shortening.release()
+      return
+    }
+
+    // A quick tap may span just one frame. Look for foreshortening or a
+    // momentary loss of Pointing_Up as the tracked finger tips forward.
+    const jab = tilt.travel >= 1 && (shortening.travel >= 0.65 || !pointing)
+    this.held = jab ? tilt : [tilt, shortening, growth].find((signal) => signal.confirmed)
+    if (!this.held) return
+    this.peak = this.held.travel
+    // Consume rebounds even across tracking loss. Never defer a page until later.
+    if (now - this.lastPage < 160) return
+    this.lastPage = now
+    this.controls.page(zone === 'prev' ? -1 : 1)
   }
 }
 
