@@ -1,4 +1,5 @@
 import { Quaternion, Vector2, Vector3 } from 'three'
+import { setLabel } from './i18n'
 import { album } from './album'
 import { scatter, type Place } from './galaxy'
 import type { Layout } from './scene'
@@ -87,7 +88,7 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
       img.loading = 'lazy'
       img.src = photo.preview ?? photo.url
       card.querySelector('small')!.textContent = photo.note
-      card.setAttribute('aria-label', '照片 ' + (i + 1))
+      setLabel(card, 'photo', i + 1)
       card.onclick = () => {
         if (i === focused && (!target || requested === i)) openFocused()
         else select(i, true)

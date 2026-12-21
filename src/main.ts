@@ -1,4 +1,5 @@
 import './style.css'
+import { setLabel, setText, t, type TextKey } from './i18n'
 import {
   createIcons,
   Palette,
@@ -46,8 +47,7 @@ let themeIndex = initialThemeIndex()
 function applyTheme() {
   themes.forEach((theme, i) => theme.classList.toggle('active', i === themeIndex))
   const next = themes[(themeIndex + 1) % themes.length]
-  themeButton.title = `切换主题 · ${next.dataset.name}`
-  themeButton.setAttribute('aria-label', themeButton.title)
+  setLabel(themeButton, next.dataset.bg as 'pattern' | 'mist' | 'winter')
   $('meta[name="theme-color"]').setAttribute('content', themes[themeIndex].dataset.color!)
 }
 
@@ -101,7 +101,7 @@ const albumGestures = new AlbumGestures({
   stop: orbit.stop,
   pinch() {
     if (viewer.open) closePhoto()
-    else if (!orbit.openFocused()) message('先把照片转到前方，亮起后再捏合')
+    else if (!orbit.openFocused()) message('bringForward')
   },
   page(delta) {
     if (album().length > 1) openPhoto(index + delta)
@@ -301,7 +301,7 @@ function updateTutorial() {
   igniteButton.inert = false
   igniteButton.hidden = next !== 'ignite'
   tutorialStep.hidden = next === 'ignite'
-  if (next !== 'ignite') tutorialStep.textContent = next === 'turn' ? '左右移动食指' : '张开手掌'
+  if (next !== 'ignite') setText(tutorialStep, next)
   if (!reduced) tutorial.animate({ opacity: [0, 1] }, promptFade)
 }
 
@@ -327,28 +327,28 @@ async function dismissIntro(signal: AbortSignal) {
     }
     promptReadyAt = performance.now() + promptPause
   }
-  $('#camera span').textContent = '取消开启'
   hint()
 }
 
 function hint() {
   $('#viewer-guide').hidden = !cameraActive
   const waiting = ignitionStart === undefined
-  const starting = waiting && !camera
-  gestures.classList.toggle('start', starting)
-  if (starting) cameraButton.setAttribute('aria-describedby', 'privacy')
+  const showIntro = waiting && !camera
+  const loading = !!camera && !cameraActive
+  cameraButton.setAttribute('aria-busy', String(loading))
+  cameraButton.setAttribute('aria-pressed', String(cameraActive))
+  setText($('#camera span'), loading ? 'starting' : cameraActive ? 'disable' : 'enable')
+  gestures.classList.toggle('start', showIntro)
+  if (showIntro) cameraButton.setAttribute('aria-describedby', 'privacy')
   else cameraButton.removeAttribute('aria-describedby')
   manual.hidden = !waiting || cameraActive
   updateTutorial()
   $('.hint').hidden = world.inert || !!tutorialAction
   if (world.inert || tutorialAction) return
-  $('#guide').textContent = cameraActive
-    ? expanded
-      ? '左右翻掌或上下移动 · 捏合放大 · 握拳收起'
-      : '食指左右移动旋转 · 张掌展开回忆'
-    : expanded
-      ? '自由拖动旋转 · 点击前方亮起的照片放大'
-      : '拖动旋转圣诞树 · 点击灯光展开回忆'
+  const guide = cameraActive
+    ? expanded ? 'skyHands' : 'treeHands'
+    : expanded ? 'skyDrag' : 'treeDrag'
+  setText($('#guide'), guide)
   $('.hint svg').style.display = expanded || cameraActive ? 'none' : ''
 }
 function setExpanded(open: boolean) {
@@ -360,9 +360,8 @@ function setExpanded(open: boolean) {
   world.classList.toggle('expanded', open)
   world.classList.remove('over-light')
   orbit.show(open)
-  scatter.innerHTML = open
-    ? '<i data-lucide="tree-pine"></i><span>收起回忆</span>'
-    : '<i data-lucide="images"></i><span>展开回忆</span>'
+  scatter.innerHTML = `<i data-lucide="${open ? 'tree-pine' : 'images'}"></i><span></span>`
+  setText($('#scatter span'), open ? 'collapse' : 'expand')
   createIcons({ icons: iconSet })
   hint()
 }
@@ -380,14 +379,13 @@ function setMusic(on: boolean) {
     try {
       playMusic()
     } catch {
-      message('当前浏览器无法播放音乐')
+      message('audioError')
       return
     }
   } else stopMusic()
   playing = on
   musicButton.setAttribute('aria-pressed', String(playing))
-  musicButton.title = playing ? '静音' : '播放音乐'
-  musicButton.setAttribute('aria-label', musicButton.title)
+  setLabel(musicButton, playing ? 'mute' : 'play')
 }
 musicButton.onclick = () => setMusic(!playing)
 document.querySelectorAll<HTMLElement>('.panel .dismiss').forEach((button) => {
@@ -436,14 +434,8 @@ async function closePhoto() {
 }
 function showTapHint(state: TapZone) {
   if (world.inert || state === 'ignite') return
-  const hints = {
-    idle: '竖起食指，在左右两侧向前轻点',
-    center: '左侧上一张 · 右侧下一张 · 捏合返回',
-    prev: '向前轻点看上一张 · 捏合返回',
-    next: '向前轻点看下一张 · 捏合返回',
-  }
   viewer.dataset.tapZone = state
-  $('#viewer-guide').textContent = album().length < 2 ? '捏合返回' : hints[state]
+  setText($('#viewer-guide'), album().length < 2 ? 'return' : state)
 }
 
 function openPhoto(n: number) {
@@ -454,11 +446,11 @@ function openPhoto(n: number) {
   const photo = album()[index]
   const img = $<HTMLImageElement>('#full')
   img.src = photo.url
-  img.alt = '回忆照片 ' + (index + 1)
+  img.alt = t('photo', index + 1)
   $('figcaption').textContent = photo.note
   $('#count').textContent = index + 1 + ' / ' + album().length
   $('#edit').hidden = $('#remove').hidden = !photo.blob
-  $('#edit span').textContent = photo.note ? '改留言' : '写留言'
+  setText($('#edit span'), photo.note ? 'edit' : 'write')
   $('#next').hidden = $('#prev').hidden = album().length < 2
   if (!viewer.open) {
     showTapHint('idle')
@@ -494,9 +486,9 @@ window.onkeydown = (e) => {
   }
 }
 let messageTimeout: number
-function message(text: string) {
+function message(key: TextKey, count?: number) {
   const label = $('#message')
-  label.textContent = text
+  setText(label, key, count)
   label.hidden = false
   clearTimeout(messageTimeout)
   messageTimeout = window.setTimeout(() => (label.hidden = true), 4200)
@@ -508,7 +500,8 @@ files.onchange = async () => {
   files.disabled = true
   $('#add').disabled = true
   $('#pages').inert = true
-  $('#add span').textContent = '添加中…'
+  setText($('#add span'), 'adding')
+  setLabel($('#add'), 'adding')
   let failed = 0
   for (const file of list.reverse()) {
     try {
@@ -522,8 +515,10 @@ files.onchange = async () => {
   files.disabled = false
   $('#pages').inert = false
   $('#add').disabled = false
-  $('#add span').textContent = '添加照片'
-  message(failed ? `${failed} 张未能添加，请检查图片格式和存储空间` : '照片已添加，仅保存在此浏览器')
+  setText($('#add span'), 'add')
+  setLabel($('#add'), 'add')
+  if (failed) message('addError', failed)
+  else message('added')
 }
 $('#edit').onclick = () => {
   $('textarea').value = album()[index].note
@@ -538,7 +533,7 @@ $('form').onsubmit = async (e) => {
     openPhoto(index)
     refresh()
   } catch {
-    window.alert('保存失败，请检查浏览器存储空间。')
+    window.alert(t('saveError'))
   }
 }
 $('#remove').onclick = () => confirmDelete.showModal()
@@ -551,7 +546,7 @@ $('#delete').onclick = async () => {
     viewer.close()
     refresh()
   } catch {
-    window.alert('移除失败，请重试。')
+    window.alert(t('removeError'))
   }
   $('#delete').disabled = false
 }
@@ -594,19 +589,17 @@ function stopCamera() {
   camera = undefined
   cameraActive = false
   tutorialAction = undefined
-  $('#camera span').textContent = '开启手势'
   cameraButton.classList.remove('tracking')
-  cameraButton.setAttribute('aria-pressed', 'false')
   hint()
 }
 function cameraError() {
   stopCamera()
-  message('手势识别未能启动，可继续使用点击操作')
+  message('gestureError')
 }
 cameraButton.onclick = async () => {
   if (camera) return stopCamera()
   if (!navigator.mediaDevices?.getUserMedia)
-    return message('请使用 HTTPS 或 localhost 打开网站以使用摄像头')
+    return message('insecure')
   camera = new AbortController()
   const signal = camera.signal
   const intro = dismissIntro(signal)
@@ -642,8 +635,6 @@ cameraButton.onclick = async () => {
     )
     if (signal.aborted) return
     cameraActive = true
-    $('#camera span').textContent = '关闭手势'
-    cameraButton.setAttribute('aria-pressed', 'true')
     hint()
   } catch (error) {
     if (signal.aborted) return
@@ -652,9 +643,9 @@ cameraButton.onclick = async () => {
     message(
       error instanceof DOMException && error.name === 'NotAllowedError'
         ? world.inert
-          ? '摄像头权限未开启，可选择「不用摄像头，直接点亮」'
-          : '摄像头权限未开启，仍可点击「展开回忆」'
-        : '无法启动摄像头或手势识别，请检查设备后重试',
+          ? 'deniedStart'
+          : 'denied'
+        : 'cameraError',
     )
   }
 }
@@ -676,7 +667,7 @@ hint()
 resize()
 $('#add').disabled = true
 loadAlbum()
-  .catch(() => message('浏览器本地存储不可用，正在展示示例照片'))
+  .catch(() => message('storageError'))
   .finally(() => {
     refresh()
     $('#add').disabled = false

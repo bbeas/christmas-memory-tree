@@ -12,106 +12,102 @@
   </head>
   <body>
     <main id="world" inert>
-      <div class="paper active" data-bg="pattern" data-name="松绿星纹" data-color="#192f17" aria-hidden="true"></div>
-      <div class="paper" data-bg="mist" data-name="暖光胶片" data-color="#b85f3b" aria-hidden="true"></div>
-      <div class="paper" data-bg="winter" data-name="雪夜木屋" data-color="#020916" aria-hidden="true"></div>
+      <div class="paper active" data-bg="pattern" data-color="#192f17" aria-hidden="true"></div>
+      <div class="paper" data-bg="mist" data-color="#b85f3b" aria-hidden="true"></div>
+      <div class="paper" data-bg="winter" data-color="#020916" aria-hidden="true"></div>
       <canvas id="tree" aria-hidden="true"></canvas>
       <canvas id="lights" aria-hidden="true"></canvas>
-      <section id="photos" aria-label="树上的回忆"></section>
+      <section id="photos" data-label="memories"></section>
     </main>
     <div id="tutorial" aria-live="polite">
-      <button id="ignite" hidden>点亮圣诞树<span>伸出食指轻点</span></button>
+      <button id="ignite" hidden><span data-text="light"></span><span data-text="tap"></span></button>
       <span id="tutorial-step" hidden></span>
     </div>
-    <button id="manual">不用摄像头，直接点亮</button>
+    <button id="manual" data-text="manual">不用摄像头，直接点亮</button>
     <header>
       <h1>Luminous Memories</h1>
       <nav>
         <div id="gestures" class="start">
-          <button id="camera" aria-describedby="privacy" aria-pressed="false">
-            <i data-lucide="hand"></i><span>开启手势</span>
+          <button id="camera" class="circle" aria-describedby="privacy" aria-pressed="false">
+            <i data-lucide="hand" aria-hidden="true"></i><span data-text="enable">开启手势</span>
           </button>
-          <p id="privacy">开启手势需要使用摄像头，识别仅在本机进行。<span>我们不会保存或上传画面和手势数据。</span></p>
+          <p id="privacy"><span data-text="cameraInfo"></span> <span data-text="privacy"></span></p>
         </div>
-        <button id="music" class="circle" aria-label="播放音乐" aria-pressed="false" title="播放音乐">
+        <button id="music" class="circle" data-label="play" aria-pressed="false" title="">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M8 5 21 2v14h-2V6.5L10 8.6V18H8Z" />
             <ellipse cx="6.4" cy="18" rx="3.6" ry="2.9" transform="rotate(-18 6.4 18)" />
             <ellipse cx="17.4" cy="16" rx="3.6" ry="2.9" transform="rotate(-18 17.4 16)" />
-            <rect class="mute-line" x="0.5" y="10.5" width="23" height="2" rx="1" />
           </svg>
         </button>
-        <button id="theme" class="circle" aria-label="切换主题"><i data-lucide="palette"></i></button>
-        <button id="help" class="circle" aria-label="操作指南"><i data-lucide="circle-help"></i></button>
-        <button id="add" aria-label="添加照片">
-          <i data-lucide="image-plus"></i><span>添加照片</span>
+        <button id="theme" class="circle" title=""><i data-lucide="palette"></i></button>
+        <button id="language" class="circle" data-text="language" data-label="switchLanguage" title="">EN</button>
+        <button id="help" class="circle" data-label="help" title=""><i data-lucide="circle-help"></i></button>
+        <button id="add" data-label="add">
+          <i data-lucide="image-plus"></i><span data-text="add">添加照片</span>
         </button>
       </nav>
     </header>
     <div id="pages" hidden>
-      <button class="circle" id="back" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <button class="circle" id="back" data-label="previous"><i data-lucide="chevron-left"></i></button>
       <span></span>
-      <button class="circle" id="forward" aria-label="下一张">
+      <button class="circle" id="forward" data-label="nextPhoto">
         <i data-lucide="chevron-right"></i>
       </button>
     </div>
     <footer>
       <div class="actions">
-        <button id="scatter" hidden disabled><i data-lucide="images"></i><span>展开回忆</span></button>
+        <button id="scatter" hidden disabled><i data-lucide="images"></i><span data-text="expand"></span></button>
       </div>
       <div class="hint"><i data-lucide="mouse"></i><span id="guide"></span></div>
     </footer>
 
     <div id="message" role="status" hidden></div>
     <dialog id="instructions" class="panel">
-      <button class="circle dismiss" aria-label="关闭"><i data-lucide="x"></i></button>
-      <h2>探索回忆</h2>
-      <p>开启手势后，伸出食指向镜头轻点，左右移动食指旋转圣诞树，再张开手掌展开回忆。也可选择「不用摄像头，直接点亮」。树上的暖光藏着照片。点击灯光或「展开回忆」，向任意方向拖动旋转星空，进入前方的照片会亮起。点击亮起的照片查看大图，点击远处的照片可以把它转到面前。</p>
-      <h3>手势操作</h3>
+      <button class="circle dismiss" data-label="close"><i data-lucide="x"></i></button>
+      <h2 data-text="explore"></h2>
+      <p data-text="intro"></p>
+      <h3 data-text="controls"></h3>
       <ul>
-        <li><i data-lucide="move-horizontal"></i>竖起食指左右移动<span>旋转圣诞树</span></li>
-        <li><i data-lucide="hand"></i>张开手掌<span>展开回忆</span></li>
-        <li><i data-lucide="move-horizontal"></i>左右翻掌或上下移动<span>旋转星空</span></li>
-        <li><i data-lucide="hand"></i>拇指与食指捏合<span>放大或退出</span></li>
-        <li><i data-lucide="rotate-ccw"></i>握拳<span>收起回忆</span></li>
+        <li><i data-lucide="move-horizontal"></i><span data-text="point"></span><span data-text="pointAction"></span></li>
+        <li><i data-lucide="hand"></i><span data-text="palm"></span><span data-text="expand"></span></li>
+        <li><i data-lucide="move-horizontal"></i><span data-text="wave"></span><span data-text="waveAction"></span></li>
+        <li><i data-lucide="hand"></i><span data-text="pinch"></span><span data-text="pinchAction"></span></li>
+        <li><i data-lucide="rotate-ccw"></i><span data-text="fist"></span><span data-text="collapse"></span></li>
       </ul>
-      <p>
-        掌心朝向镜头，向一侧轻翻手腕，再回正。照片亮起时捏合，其他手指自然伸展。看大图时只竖起食指，在画面左侧四分之一向镜头轻点看上一张，右侧四分之一看下一张，中间区域不翻页。指尖收回后可在同一侧继续轻点。再次捏合返回星空。摄像头画面仅在此设备上处理。
-      </p>
-      <h3>我的照片</h3>
-      <p>
-        首次添加照片后会自动隐藏示例。点击自己的照片可以添加留言或移除照片。照片和留言只保存在当前浏览器。
-      </p>
+      <p data-text="howTo"></p>
+      <h3 data-text="myPhotos"></h3>
+      <p data-text="storage"></p>
     </dialog>
     <dialog id="viewer">
-      <button class="circle dismiss" aria-label="关闭照片"><i data-lucide="x"></i></button>
-      <button class="circle" id="prev" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <button class="circle dismiss" data-label="closePhoto"><i data-lucide="x"></i></button>
+      <button class="circle" id="prev" data-label="previous"><i data-lucide="chevron-left"></i></button>
       <span id="viewer-guide" hidden></span>
       <figure>
         <img id="full" alt="" />
         <figcaption></figcaption>
       </figure>
-      <button class="circle" id="next" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+      <button class="circle" id="next" data-label="nextPhoto"><i data-lucide="chevron-right"></i></button>
       <div class="tools">
         <span id="count"></span>
-        <button id="edit"><i data-lucide="pencil-line"></i><span>写留言</span></button>
-        <button id="remove" class="circle" aria-label="移除照片"><i data-lucide="trash-2"></i></button>
+        <button id="edit"><i data-lucide="pencil-line"></i><span data-text="write"></span></button>
+        <button id="remove" class="circle" data-label="removePhoto"><i data-lucide="trash-2"></i></button>
       </div>
     </dialog>
     <dialog id="note" class="panel">
       <form>
-        <h2>手写留言</h2>
-        <textarea maxlength="80" placeholder="写下这一刻的回忆（可选）" aria-label="留言"></textarea>
+        <h2 data-text="handwritten"></h2>
+        <textarea maxlength="80" data-label="note"></textarea>
         <div class="actions">
-          <button type="button" class="dismiss">取消</button><button class="primary">保存</button>
+          <button type="button" class="dismiss" data-text="cancel"></button><button class="primary" data-text="save"></button>
         </div>
       </form>
     </dialog>
     <dialog id="confirm" class="panel">
-      <h2>移除这张照片？</h2>
-      <p>同时移除此浏览器中保存的照片和留言。</p>
+      <h2 data-text="confirm"></h2>
+      <p data-text="removal"></p>
       <div class="actions">
-        <button class="dismiss">取消</button><button class="primary" id="delete">移除</button>
+        <button class="dismiss" data-text="cancel"></button><button class="primary" id="delete" data-text="remove"></button>
       </div>
     </dialog>
     <input hidden type="file" multiple accept="image/*" id="files" />

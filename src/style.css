@@ -104,16 +104,84 @@ body {
   transform: translate(-50%, -50%);
   text-align: center;
 }
+#music,
 #camera {
-  height: 44px;
-  padding: 0 19px;
+  position: relative;
   white-space: nowrap;
 }
 .start #camera {
   color: white;
+  width: auto;
   height: 48px;
   font-size: 17px;
   padding: 0 32px;
+}
+#language {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#gestures:not(.start) #camera span {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: white;
+  background: rgb(7 14 21 / 78%);
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (hover: hover) {
+  #gestures:not(.start) #camera:hover span {
+    opacity: 1;
+  }
+}
+#gestures:not(.start) #camera:focus-visible span {
+  opacity: 1;
+}
+#music[aria-pressed='false'] svg,
+#gestures:not(.start) #camera[aria-pressed='false'] svg {
+  mask-image: linear-gradient(
+    45deg,
+    black calc(50% - 2px),
+    transparent calc(50% - 2px) calc(50% + 2px),
+    black calc(50% + 2px)
+  );
+}
+#music[aria-pressed='false']::after,
+#gestures:not(.start) #camera[aria-pressed='false']:not([aria-busy='true'])::after {
+  content: '';
+  position: absolute;
+  width: 1.55em;
+  height: 1.6px;
+  background: currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+#camera[aria-busy='true'] svg {
+  display: none;
+}
+#camera[aria-busy='true']::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  border: 2px solid rgb(255 255 255 / 28%);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #camera[aria-busy='true']::before {
+    animation: camera-spin 0.8s linear infinite;
+  }
+}
+@keyframes camera-spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 #camera svg {
   transition:
@@ -129,8 +197,7 @@ body {
   fill: rgb(255 228 162 / 26%);
   filter: drop-shadow(0 0 4px rgb(255 216 139 / 85%));
 }
-#gestures:not(.start) #privacy,
-#music[aria-pressed='true'] .mute-line {
+#gestures:not(.start) #privacy {
   display: none;
 }
 #privacy {
@@ -143,10 +210,6 @@ body {
   font-size: 13px;
   line-height: 1.7;
   text-wrap: balance;
-  text-shadow: 0 1px 5px #00101b;
-}
-.mute-line {
-  filter: drop-shadow(0 1px 0 #142739) drop-shadow(0 -1px 0 #142739);
 }
 #tutorial {
   white-space: nowrap;
@@ -169,8 +232,17 @@ body {
   padding: 12px;
   font-size: inherit;
 }
-#ignite span {
+#ignite span:last-child {
   font-size: clamp(15px, 2vh, 18px);
+}
+html:lang(en) #tutorial {
+  width: min(92vw, 520px);
+  text-wrap: balance;
+  letter-spacing: 0.025em;
+}
+html:lang(en) #ignite {
+  white-space: normal;
+  text-wrap: balance;
 }
 #manual {
   position: absolute;
@@ -307,7 +379,6 @@ footer {
   height: 21px;
 }
 .hint {
-  text-shadow: 0 1px 4px #001728;
   margin-top: 17px;
   display: flex;
   justify-content: center;
@@ -488,10 +559,18 @@ li {
 }
 li svg {
   color: var(--gold);
+  flex: none;
 }
-li span {
+li span:last-child {
   margin-left: auto;
+  text-align: right;
   color: #fff1d4;
+}
+html:lang(en) li {
+  display: grid;
+  grid-template-columns: auto 1.4fr 1fr;
+  line-height: 1.45;
+  text-wrap: balance;
 }
 .dismiss.circle {
   position: absolute;
@@ -644,17 +723,9 @@ figcaption {
   #privacy span {
     display: block;
   }
-  #gestures:not(.start) #camera span {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
   #add span {
     display: none;
   }
-  #gestures:not(.start) #camera,
   #add,
   .circle {
     padding: 0;
@@ -684,6 +755,17 @@ figcaption {
   }
   .hint svg {
     display: none;
+  }
+  html:lang(en) .hint {
+    width: 90vw;
+    text-align: center;
+    text-wrap: balance;
+    line-height: 1.45;
+  }
+  html:lang(en) #viewer-guide {
+    max-width: 62vw;
+    text-align: center;
+    text-wrap: balance;
   }
   #full {
     max-width: 83vw;
@@ -729,10 +811,20 @@ figcaption {
     bottom: 1%;
   }
 }
-@media (max-width: 420px) {
-  h1 {
-    font-size: 5.5vw;
+@media (max-width: 500px) {
+  header {
+    gap: 12px;
   }
+  h1 {
+    font-size: 5.45vw;
+    line-height: 0.94;
+    white-space: normal;
+  }
+  nav {
+    flex: none;
+  }
+}
+@media (max-width: 420px) {
   nav {
     gap: 4px;
   }
@@ -754,7 +846,6 @@ figcaption {
   #next {
     right: 2%;
   }
-  #gestures:not(.start) #camera,
   #add,
   nav .circle {
     width: 33px;
