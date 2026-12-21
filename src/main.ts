@@ -70,6 +70,7 @@ themeButton.onclick = () => {
 
 const igniteButton = $('#ignite')
 const manual = $('#manual')
+const gestures = $('#gestures')
 const cameraButton = $('#camera')
 const tutorial = $('#tutorial')
 const tutorialStep = $('#tutorial-step')
@@ -163,6 +164,7 @@ world.onpointerdown = (e) => {
 }
 world.onpointermove = (e) => {
   if (!drag || drag.id !== e.pointerId) return
+  if (!e.buttons) return endDrag(e)
   const dx = e.clientX - drag.x
   const dy = e.clientY - drag.y
   if (!drag.moved && (expanded ? Math.hypot(dx, dy) : Math.abs(dx)) < 5) return
@@ -182,6 +184,9 @@ function endDrag(e: PointerEvent) {
 }
 window.addEventListener('pointerup', endDrag)
 window.addEventListener('pointercancel', endDrag)
+world.addEventListener('lostpointercapture', (e) => {
+  if (e.target === world) endDrag(e)
+})
 world.addEventListener(
   'click',
   (e) => {
@@ -251,7 +256,9 @@ function animate(now: number) {
     : Math.max(0, Math.min(1, progress + dt * (expanded ? 0.78 : -0.99)))
   const p = progress * progress * (3 - 2 * progress)
   const moved = orbit.advance(dt, p, layout)
-  scene.draw(reduced ? 0 : now * 0.001, turn, p, moved, ignition)
+  // While waiting for a tap, keep the dim tree still so camera frames get priority.
+  const waitingForTap = !!camera && ignitionStart === undefined
+  scene.draw(reduced || waitingForTap ? 0 : now * 0.001, turn, p, moved, ignition)
 }
 requestAnimationFrame(animate)
 
@@ -298,11 +305,37 @@ function updateTutorial() {
   if (!reduced) tutorial.animate({ opacity: [0, 1] }, promptFade)
 }
 
+async function dismissIntro(signal: AbortSignal) {
+  if (ignitionStart === undefined) {
+    if (!reduced) {
+      gestures.inert = true
+      const fade = gestures.animate({ opacity: [1, 0] }, { ...promptFade, fill: 'forwards' })
+      // Anchor to the click so synchronous audio setup cannot delay the fade clock.
+      fade.startTime = performance.now()
+      const cancel = () => fade.cancel()
+      signal.addEventListener('abort', cancel, { once: true })
+      try {
+        await fade.finished
+      } catch {
+        // Camera access failed or the user chose manual entry during the fade.
+        return
+      } finally {
+        signal.removeEventListener('abort', cancel)
+        gestures.inert = false
+        fade.cancel()
+      }
+    }
+    promptReadyAt = performance.now() + promptPause
+  }
+  $('#camera span').textContent = '取消开启'
+  hint()
+}
+
 function hint() {
   $('#viewer-guide').hidden = !cameraActive
   const waiting = ignitionStart === undefined
-  const starting = waiting && !cameraActive
-  $('#gestures').classList.toggle('start', starting)
+  const starting = waiting && !camera
+  gestures.classList.toggle('start', starting)
   if (starting) cameraButton.setAttribute('aria-describedby', 'privacy')
   else cameraButton.removeAttribute('aria-describedby')
   manual.hidden = !waiting || cameraActive
@@ -572,13 +605,13 @@ function cameraError() {
 }
 cameraButton.onclick = async () => {
   if (camera) return stopCamera()
-  // Start audio inside the click event, before waiting for camera permission.
-  if (playing === undefined) setMusic(true)
   if (!navigator.mediaDevices?.getUserMedia)
     return message('请使用 HTTPS 或 localhost 打开网站以使用摄像头')
   camera = new AbortController()
   const signal = camera.signal
-  $('#camera span').textContent = '取消开启'
+  const intro = dismissIntro(signal)
+  // Keep playback inside the user gesture, before awaiting camera permission.
+  if (playing === undefined) setMusic(true)
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: 640, height: 480 },
@@ -591,13 +624,15 @@ cameraButton.onclick = async () => {
       if (!signal.aborted) stopCamera()
     }
     const hands = await import('./hands')
+    // Keep model initialization off the fade's critical path.
+    await intro
     if (signal.aborted) return
     await hands.start(
       stream,
       {
         album: albumGestures,
         mode: albumMode,
-        paused: () => viewer.inert || (world.inert && ignitionStart !== undefined),
+        paused: () => gestureBlocked() || (world.inert && ignitionStart !== undefined),
         tracking: (detected) => cameraButton.classList.toggle('tracking', detected),
         point,
         setExpanded: toggleFromHand,
@@ -607,7 +642,6 @@ cameraButton.onclick = async () => {
     )
     if (signal.aborted) return
     cameraActive = true
-    if (ignitionStart === undefined) promptReadyAt = performance.now() + promptPause
     $('#camera span').textContent = '关闭手势'
     cameraButton.setAttribute('aria-pressed', 'true')
     hint()
@@ -624,10 +658,19 @@ cameraButton.onclick = async () => {
     )
   }
 }
-document.addEventListener('visibilitychange', () => {
+function resetInput() {
+  // A tab or window switch can swallow pointerup and leave gestures locked out.
+  if (drag) {
+    drag = undefined
+    suppressClick = true
+    orbit.release(performance.now())
+    orbit.stop()
+  }
   fingerTurn.reset()
   albumGestures.reset()
-})
+}
+window.addEventListener('blur', resetInput)
+document.addEventListener('visibilitychange', resetInput)
 window.addEventListener('pagehide', stopCamera)
 hint()
 resize()

@@ -68,13 +68,16 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
       tracking = false
       controls.tracking(false)
     }
-    // Leave the main thread free for the return animation.
-    if (controls.paused()) return
+    // Do not consume a held pose while a drag, dialog or animation blocks it.
+    if (controls.paused()) {
+      candidate = ''
+      return
+    }
     if (now - last < frameInterval - 1 || video.readyState < 2 || previousFrame === video.currentTime)
       return
     previousFrame = video.currentTime
     // Re-anchor after a dropped frame without requiring a fast device to confirm a pose.
-    if (now - last > 200) controls.point(null, now)
+    if (now - last > 350) controls.point(null, now)
     if (now - last > 750) candidate = ''
     last = now
     try {

@@ -214,6 +214,29 @@ function makeCloud(photoCount: number, density: number) {
     }
   }
 
+  // Fill the shoulders of the boughs, leaving the bright core and fine tips distinct.
+  // Longer, lower tiers get more particles and broader sprays.
+  tiers.forEach(([level, reach], tier) => {
+    const count = 540 * level ** 1.25 * density
+    for (let j = 0; j < 12; j++) {
+      const angle = (tau * j) / 12 + tier * 0.39 + noise() * 0.14
+      const length = reach * (0.85 + random() * 0.17)
+      const tip = level + noise() * 0.042 + 0.038 * Math.sin(angle) * Math.sin(tier * 1.74) * level
+      for (let k = 0; k < count; k++) {
+        const u = 0.24 + 0.78 * random() ** 0.68
+        const r = length * u
+        const yaw = angle + noise() * (0.48 - 0.29 * u)
+        const rise = (1 - u) ** 2 * (0.09 + 0.094 * level) + 0.022 * u ** 5
+        const y = tip - rise + noise() * (0.061 - 0.039 * u) - 0.054 * r * Math.cos(yaw)
+        add(
+          polar(yaw, r, y),
+          0.42 + random() ** 3 * 1.05,
+          (0.26 + 0.46 * random()) * (1 - 0.56 * u ** 8),
+        )
+      }
+    }
+  })
+
   // Keep the original photo hit positions. A compact knot of sparks marks each one.
   for (const mark of markers) {
     for (let i = 0; i < 45; i++) {
