@@ -74,7 +74,8 @@ type Grain = {
 }
 
 // Print dark evergreen first, then flecks of brass and round champagne lights.
-const inks = ['#202c28', '#364539', '#60674a', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed']
+const inks = ['#202c28', '#364539', '#60674a', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed', '#fff3cb']
+const lampInk = 7
 function gild(grains: Grain[]) {
   const random = randomGenerator()
   const pine: Grain[] = []
@@ -102,11 +103,11 @@ function gild(grains: Grain[]) {
       )
       g.tone = across > 0 ? 4 : 6
     } else if (g.lamp) {
-      g.tone = g.radius > 2 ? 6 : 4
+      g.tone = g.radius > 2 ? lampInk : 4
       g.power *= g.radius > 2 ? 1.4 : 0.48
     } else if (u < 0.76) {
       g.tone = u < 0.32 ? 0 : u < 0.65 ? 1 : 2
-      g.radius *= 1.8
+      g.radius *= 1.55
       g.power *= 0.96
       pine.push(g)
       continue
@@ -125,7 +126,7 @@ function gild(grains: Grain[]) {
       g.source.y -= drift * random() * 0.22
     } else {
       g.tone = u < 0.994 ? 4 : u < 0.998 ? 5 : 6
-      g.radius = 1.65 + 1.45 * random()
+      g.radius = 1.5 + 1.35 * random()
       g.power = 0.9 + 0.38 * random()
     }
     gold.push(g)
@@ -361,6 +362,7 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
       varying vec4 light;
       varying float halo;
       varying float radius;
+      varying float feather;
       void main(){
         float phase=style.y;
         float depth=style.z;
@@ -376,8 +378,10 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
         gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
         float energy=projected.w*(.88+.12*beat);
         float glow=smoothstep(.88,1.65,projected.z);
-        if (gilt) glow=smoothstep(3.3,4.1,projected.z);
+        if (gilt) glow=int(style.x)==${lampInk} ? 1.-progress : 0.;
         radius=max(.62,projected.z*pixel);
+        // Keep printed edges about one device pixel wide, even on large lights.
+        feather=gilt ? mix(min(.48,.6/radius),.48,progress) : .48;
         float size=ceil(radius*2.+2.+glow*radius*8.);
         gl_PointSize=size;
         radius/=size;
@@ -388,15 +392,16 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
           tint=mix(tint,vec3(.94,.82,.63),progress*.68);
         }
         light=vec4(tint,energy*min(1.,projected.z*pixel*1.7));
-        halo=glow;
+        halo=gilt ? .4*glow : glow;
       }`,
     fragmentShader: `
       varying vec4 light;
       varying float halo;
       varying float radius;
+      varying float feather;
       void main(){
         float distanceFromCenter=length(gl_PointCoord-.5)/radius;
-        float core=1.-smoothstep(.3,1.26,distanceFromCenter);
+        float core=1.-smoothstep(.78-feather,.78+feather,distanceFromCenter);
         float bloom=halo*.30*exp(-distanceFromCenter*distanceFromCenter*.18);
         gl_FragColor=vec4(light.rgb,(core+bloom)*light.a);
       }`,
@@ -439,9 +444,11 @@ function canvasCloud(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
   let positions: Float32Array
   let colors: string[]
+  let printed = false
   return {
     setGrains(grains: Grain[], data: Float32Array, gilt: boolean) {
       positions = data
+      printed = gilt
       ctx.globalCompositeOperation = gilt ? 'source-over' : 'lighter'
       colors = grains.map((g) =>
         gilt ? inks[g.tone] : g.tone > 0.74 ? '#fff8dc' : g.tone > 0.28 ? '#ffde94' : '#ffac52',
@@ -470,6 +477,7 @@ function canvasCloud(canvas: HTMLCanvasElement) {
           ctx.beginPath()
           ctx.arc(x, y, r, 0, tau)
           ctx.fill()
+          if (printed && colors[i] !== inks[lampInk]) continue
           ctx.globalAlpha = alpha * 0.13
           ctx.beginPath()
           ctx.arc(x, y, r * 2.4, 0, tau)
