@@ -4,6 +4,8 @@ import {
   BufferAttribute,
   BufferGeometry,
   Camera,
+  Color,
+  NormalBlending,
   Points,
   Scene,
   ShaderMaterial,
@@ -65,14 +67,74 @@ type Grain = {
   sky: Vector3
   radius: number
   power: number
-  warmth: number
+  tone: number
   phase: number
   star: boolean
   lamp: boolean
 }
 
+// Print dark evergreen first, then flecks of brass and round champagne lights.
+const inks = ['#202c28', '#364539', '#60674a', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed']
+function gild(grains: Grain[]) {
+  const random = randomGenerator()
+  const pine: Grain[] = []
+  const gold: Grain[] = []
+  for (const g of grains) {
+    const u = g.tone
+    if (!g.star) {
+      // Lamp centers share their positions with the photo hit targets.
+      g.source.x *= 0.89
+      g.source.z *= 0.89
+    }
+    if (g.star) {
+      // Cross two sprays at right angles so the star stays legible in profile.
+      const ray = Math.floor(u * 8)
+      const angle = ray * tau / 8 + 0.13
+      const t = 1 - random() ** 0.64
+      const along = t * (ray % 2 ? 0.024 : 0.03)
+      const across = (random() - 0.5) * 0.013 * (1 - t) ** 2
+      const lateral = Math.sin(angle) * along + Math.cos(angle) * across
+      const side = random() < 0.5
+      g.source.set(
+        side ? 0 : lateral,
+        -Math.cos(angle) * along + Math.sin(angle) * across,
+        side ? lateral : 0,
+      )
+      g.tone = across > 0 ? 4 : 6
+    } else if (g.lamp) {
+      g.tone = g.radius > 2 ? 6 : 4
+      g.power *= g.radius > 2 ? 1.4 : 0.48
+    } else if (u < 0.76) {
+      g.tone = u < 0.32 ? 0 : u < 0.65 ? 1 : 2
+      g.radius *= 1.8
+      g.power *= 0.96
+      pine.push(g)
+      continue
+    } else if (u < 0.991) {
+      g.tone = u < 0.909 ? 3 : u < 0.973 ? 4 : 5
+      g.radius *= 0.94
+      g.power *= 0.86
+      // Feather the outline with sparse, windblown gold dust.
+      const drift = random() ** 3.5
+      if (drift > 0.3 && g.tone === 5) {
+        g.radius *= 1.65
+        g.power *= 1.7
+      }
+      g.source.x += (random() - 0.5) * drift * 0.78
+      g.source.z += (random() - 0.5) * drift * 0.78
+      g.source.y -= drift * random() * 0.22
+    } else {
+      g.tone = u < 0.994 ? 4 : u < 0.998 ? 5 : 6
+      g.radius = 1.65 + 1.45 * random()
+      g.power = 0.9 + 0.38 * random()
+    }
+    gold.push(g)
+  }
+  return pine.concat(gold)
+}
+
 // Both endpoints belong to the same grain. All dimensions on the spruce use its height as a unit.
-function makeCloud(photoCount: number, density: number) {
+function makeCloud(photoCount: number, density: number, gilt: boolean) {
   const random = randomGenerator()
   const noise = () => random() + random() + random() - 1.5
   const grains: Grain[] = []
@@ -113,7 +175,7 @@ function makeCloud(photoCount: number, density: number) {
       cluster,
       radius,
       power,
-      warmth: random(),
+      tone: random(),
       phase: random() * tau,
       star,
       lamp,
@@ -215,7 +277,7 @@ function makeCloud(photoCount: number, density: number) {
     }
     add(mark, 4.15, 1, false, true)
   }
-  return { grains, markers }
+  return { grains: gilt ? gild(grains) : grains, markers }
 }
 
 // Project only when the view, rotation or transition changes. Idle shimmer runs in the shader.
@@ -279,6 +341,8 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     pixel: { value: 1 },
     time: { value: 0 },
     progress: { value: 0 },
+    gilt: { value: false },
+    inks: { value: inks.map(hex => new Color(hex).convertLinearToSRGB()) },
   }
   const material = new ShaderMaterial({
     transparent: true,
@@ -289,6 +353,8 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     vertexShader: `
       uniform vec2 screenSize;
       uniform float pixel, time, progress;
+      uniform bool gilt;
+      uniform vec3 inks[${inks.length}];
       attribute vec4 projected;
       attribute vec4 style;
       uniform vec2 centers[${clusterCount}];
@@ -310,12 +376,17 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
         gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
         float energy=projected.w*(.88+.12*beat);
         float glow=smoothstep(.88,1.65,projected.z);
+        if (gilt) glow=smoothstep(3.3,4.1,projected.z);
         radius=max(.62,projected.z*pixel);
         float size=ceil(radius*2.+2.+glow*radius*8.);
         gl_PointSize=size;
         radius/=size;
         vec3 tint=mix(vec3(1.,.57,.17),vec3(1.,.855,.53),style.x);
         tint=mix(tint,vec3(1.,.98,.89),smoothstep(.76,1.,style.x));
+        if (gilt) {
+          tint=inks[int(style.x)];
+          tint=mix(tint,vec3(.94,.82,.63),progress*.68);
+        }
         light=vec4(tint,energy*min(1.,projected.z*pixel*1.7));
         halo=glow;
       }`,
@@ -334,10 +405,12 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
   points.frustumCulled = false
   scene.add(points, camera)
   return {
-    setGrains(grains: Grain[], data: Float32Array) {
+    setGrains(grains: Grain[], data: Float32Array, gilt: boolean) {
       geometry.dispose()
+      uniforms.gilt.value = gilt
+      material.blending = gilt ? NormalBlending : AdditiveBlending
       const style = new Float32Array(grains.length * 4)
-      grains.forEach((g, i) => style.set([g.warmth, g.phase, g.sky.z, g.cluster], i * 4))
+      grains.forEach((g, i) => style.set([g.tone, g.phase, g.sky.z, g.cluster], i * 4))
       geometry.setAttribute('projected', new BufferAttribute(data, 4))
       geometry.setAttribute('style', new BufferAttribute(style, 4))
       geometry.setDrawRange(0, grains.length)
@@ -367,15 +440,19 @@ function canvasCloud(canvas: HTMLCanvasElement) {
   let positions: Float32Array
   let colors: string[]
   return {
-    setGrains(grains: Grain[], data: Float32Array) {
+    setGrains(grains: Grain[], data: Float32Array, gilt: boolean) {
       positions = data
-      colors = grains.map((g) => (g.warmth > 0.74 ? '#fff8dc' : g.warmth > 0.28 ? '#ffde94' : '#ffac52'))
+      ctx.globalCompositeOperation = gilt ? 'source-over' : 'lighter'
+      colors = grains.map((g) =>
+        gilt ? inks[g.tone] : g.tone > 0.74 ? '#fff8dc' : g.tone > 0.28 ? '#ffde94' : '#ffac52',
+      )
     },
     resize({ w, h }: Layout, scale: number) {
+      const blending = ctx.globalCompositeOperation
       canvas.width = Math.round(w * scale)
       canvas.height = Math.round(h * scale)
       ctx.scale(scale, scale)
-      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalCompositeOperation = blending
     },
     draw(_time: number, _p: number, changed: boolean) {
       if (!changed) return
@@ -412,6 +489,7 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
   let markers: Vector3[] = []
   let data = new Float32Array()
   let lampCount = -1
+  let gilt = false
   let lastAngle = Infinity
   let lastProgress = -1
   let lastIgnition = -1
@@ -421,14 +499,15 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
     renderer.resize(layout, Math.min(devicePixelRatio, 2))
     lastProgress = -1
   }
-  function setPhotos(count: number) {
-    if (lampCount === count) return
+  function setPhotos(count: number, useGilt = gilt) {
+    if (lampCount === count && gilt === useGilt) return
     lampCount = count
-    const cloud = makeCloud(count, density)
+    gilt = useGilt
+    const cloud = makeCloud(count, density, gilt)
     grains = cloud.grains
     markers = cloud.markers
     data = new Float32Array(grains.length * 4)
-    renderer.setGrains(grains, data)
+    renderer.setGrains(grains, data, gilt)
     lastProgress = -1
   }
   function draw(time: number, angle: number, p: number, moved: boolean, ignition = 1) {
@@ -455,6 +534,10 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
   return {
     resize,
     setPhotos,
+    setGilt(enabled: boolean) {
+      if (lampCount < 0) gilt = enabled
+      else setPhotos(lampCount, enabled)
+    },
     draw,
     hit(x: number, y: number) {
       return projected.findIndex((m) => m.z >= -0.03 && Math.hypot(x - m.x, y - m.y) < 20)

@@ -46,11 +46,11 @@ let themeIndex = initialThemeIndex()
 function applyTheme() {
   themes.forEach((theme, i) => theme.classList.toggle('active', i === themeIndex))
   const next = themes[(themeIndex + 1) % themes.length]
-  setLabel(themeButton, next.dataset.bg as 'pattern' | 'mist' | 'winter')
+  setLabel(themeButton, next.dataset.bg as 'pattern' | 'mist' | 'winter' | 'gilt')
+  scene.setGilt(themes[themeIndex].dataset.bg === 'gilt')
   $('meta[name="theme-color"]').setAttribute('content', themes[themeIndex].dataset.color!)
 }
 
-applyTheme()
 themeButton.onclick = () => {
   themeIndex = (themeIndex + 1) % themes.length
   applyTheme()
@@ -92,6 +92,7 @@ const files = $<HTMLInputElement>('#files')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const fingerTurn = new FingerTurn()
 const scene = createTree($('#tree'), $('#lights'))
+applyTheme()
 const orbit = createOrbit(openPhoto, reduced)
 const albumGestures = new AlbumGestures({
   ignite,

@@ -72,7 +72,18 @@ body {
     #b85f3b url('/warm-mist.jpg') center / cover no-repeat;
   animation: film-drift 11s ease-in-out infinite alternate paused;
 }
-#world:has(.paper[data-bg='mist'].active) .sky {
+.paper[data-bg='gilt'] {
+  background: #211e20;
+  --shade: #0e0b1040;
+}
+.paper[data-bg='gilt']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='176'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h176v176H0z'/%3E%3C/svg%3E");
+}
+#world:has(.paper[data-bg='mist'].active, .paper[data-bg='gilt'].active) .sky {
   opacity: 0;
 }
 .bubble {

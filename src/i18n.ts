@@ -16,6 +16,7 @@ const copy = {
   pattern: ['切换主题 · 松绿星纹', 'Switch theme · Pine & Stars'],
   mist: ['切换主题 · 暖光胶片', 'Switch theme · Warm Film'],
   winter: ['切换主题 · 雪夜木屋', 'Switch theme · Snowy Cabin'],
+  gilt: ['切换主题 · 墨夜流金', 'Switch theme · Midnight Gilt'],
   help: ['操作指南', 'How to play'],
   add: ['添加照片', 'Add photos'],
   adding: ['添加中…', 'Adding…'],
