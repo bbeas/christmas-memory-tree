@@ -173,7 +173,7 @@ class IndexTap {
 export class AlbumGestures {
   private mode: AlbumMode = 'off'
   private last = -Infinity
-  private anchor?: { x: number; y: number; yaw: number; size: number; span: number }
+  private anchor?: { x: number; y: number; size: number }
   private horizontal = new Stroke(0.115)
   private vertical = new Stroke(0.135)
   private ready = false
@@ -212,7 +212,7 @@ export class AlbumGestures {
     }
     this.last = now
 
-    // Express lengths in camera-width units and angles relative to the resting palm.
+    // Express lengths in camera-width units.
     const distance = (a: number, b: number) =>
       Math.hypot(points[a].x - points[b].x, (points[a].y - points[b].y) / aspect)
     const size = distance(0, 9)
@@ -267,30 +267,23 @@ export class AlbumGestures {
     this.since = undefined
     if (mode === 'viewer' || !this.ready || (extended.length < 2 && name !== 'Open_Palm')) return
 
-    // Mirror the camera. The signed slope across the knuckles works on either hand.
-    const span = points[5].x - points[17].x
-    const depth = points[5].z - points[17].z
-    if (Math.abs(span) < size * 0.24) return
-    // Ignore the far side of a full turn instead of reversing its direction.
-    if (this.anchor && span * this.anchor.span < 0) return
-    const yaw = Math.atan(-depth / span)
+    // Track only the midpoint of the wrist and middle knuckle, mirroring camera X.
     const x = -(points[0].x + points[9].x) / 2
     const y = (points[0].y + points[9].y) / (2 * aspect)
     if (!this.anchor) {
-      this.anchor = { x, y, yaw, size, span }
+      this.anchor = { x, y, size }
       this.horizontal.reset()
       this.vertical.reset()
       return
     }
     const origin = this.anchor
-    const offset = yaw - origin.yaw + (0.85 * (x - origin.x)) / origin.size
     const blend = 1 - Math.exp(-dt / 28)
-    const dx = this.horizontal.move(offset, blend)
+    const dx = this.horizontal.move((0.85 * (x - origin.x)) / origin.size, blend)
     const dy = this.vertical.move((y - origin.y) / origin.size, blend)
     if (!dx && !dy) return
-    // Keep slow adjustments precise and give a faster turn a longer glide.
+    // Keep slow adjustments precise and give faster movements a longer glide.
     const speed = (Math.hypot(dx, dy) * 1000) / Math.max(16, dt)
-    // Limit a single jump if tracking shifts during a fast turn.
+    // Limit a single jump if tracking shifts during a fast movement.
     const gain = Math.min(1 + 0.48 * Math.min(1, speed / 2.8), 6 / speed)
     this.controls.steer(dx * 1.25 * gain, dy * 1.1 * gain)
   }

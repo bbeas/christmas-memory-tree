@@ -1,6 +1,49 @@
 // Run with npx tsx tests/album-gestures.ts
 import { AlbumGestures } from '../src/album-gestures'
 
+// Vary the depth and projected width of the knuckles independently of translation.
+function movePalm(x: number, y: number, turn: number) {
+  let dx = 0
+  let dy = 0
+  const noop = () => {}
+  const gestures = new AlbumGestures({
+    steer: (horizontal, vertical) => {
+      dx += horizontal
+      dy += vertical
+    },
+    ignite: noop,
+    tapHint: noop,
+    stop: noop,
+    pinch: noop,
+    page: noop,
+  })
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8
+    const points = Array.from({ length: 21 }, () => ({ x: 0.5 + x * t, y: 0.7 + y * t, z: 0 }))
+    points[9].y -= 0.15
+    for (const tip of [8, 12, 16, 20]) points[tip].y -= 0.3
+    for (const joint of [5, 17]) {
+      const side = joint === 5 ? 0.065 : -0.065
+      points[joint].x += side * Math.cos(turn * t)
+      points[joint].z = side * Math.sin(turn * t)
+    }
+    gestures.sample('sky', points, 'Open_Palm', 1, i * 40)
+  }
+  return { dx, dy }
+}
+
+for (const sign of [-1, 1]) {
+  const turn = movePalm(0, 0, sign)
+  if (turn.dx || turn.dy) throw new Error('Turning the wrist moved the album')
+  const side = movePalm(sign * 0.08, 0, 0)
+  const vertical = movePalm(0, sign * 0.08, 0)
+  if (side.dx * sign >= 0 || side.dy || vertical.dy * sign <= 0 || vertical.dx)
+    throw new Error('Unexpected movement along the mirrored camera axes')
+  const mixed = movePalm(sign * 0.08, 0, sign)
+  if (mixed.dx !== side.dx || mixed.dy !== side.dy)
+    throw new Error('Turning the wrist changed the translation response')
+}
+
 type Frame = { x?: number; tilt?: number; scale?: number; shorten?: number; lost?: boolean }
 
 function viewer(dt = 40) {

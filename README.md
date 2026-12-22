@@ -44,7 +44,7 @@ Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or 
 | Raise only your index finger while viewing a photo | Tap toward the camera in the left quarter of the frame for the previous photo or the right quarter for the next one. The middle half is inactive. |
 | Make a fist in the star field | Close the album and reassemble the tree. |
 
-Start with your palm facing the camera. You can also turn your wrist left or right to rotate the album horizontally. In the photo viewer, the highlighted arrow shows which side is active. Pull your fingertip back slightly to tap again on the same side. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) in the upper right to release the camera.
+Keep your palm facing the camera as you move your hand. In the photo viewer, the highlighted arrow shows which side is active. Pull your fingertip back slightly to tap again on the same side. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) in the upper right to release the camera.
 
 ## Build and deploy
 
