@@ -142,6 +142,27 @@ for (let i = 0; i < Math.min(104, innerWidth * 0.094); i++) {
   dot.style.cssText = `width:${size}px;height:${size}px;left:${Math.random() * 100}%;opacity:${Math.random() * 0.65 + 0.14};animation-duration:${23 + Math.random() * 33}s;animation-delay:-${Math.random() * 60}s`
   sky.append(dot)
 }
+
+// The film background turns sideways in portrait, so its long axis is always local X.
+const film = $<HTMLDivElement>('.paper[data-bg="mist"]')
+const columns = Math.min(9, Math.ceil(Math.max(innerWidth, innerHeight) / 175))
+const rows = Math.min(6, Math.ceil(Math.min(innerWidth, innerHeight) / 155))
+for (let i = 0; i < columns * rows; i++) {
+  const bubble = document.createElement('i')
+  const x = (i % columns + 0.1 + Math.random() * 0.8) / columns
+  const y = (Math.floor(i / columns) + 0.1 + Math.random() * 0.8) / rows
+  const edge = Math.hypot(x - 0.5, y - 0.5)
+  bubble.className = 'bubble'
+  bubble.style.left = `${100 * x}%`
+  bubble.style.top = `${100 * y}%`
+  bubble.style.width = `clamp(22px, ${4 + 9 * Math.random()}vmin, 94px)`
+  bubble.style.opacity = String((0.06 + Math.random() * 0.11) * Math.min(1, edge * 2.5))
+  bubble.style.setProperty('--drift', `${Math.random() * 24 - 12}px`)
+  bubble.style.animationDuration = `${6 + Math.random() * 7}s`
+  bubble.style.animationDelay = `-${Math.random() * 13}s`
+  film.append(bubble)
+}
+
 function resize() {
   layout = measure()
   scene.resize(layout)

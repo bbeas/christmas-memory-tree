@@ -58,14 +58,63 @@ body {
 .paper[data-bg='mist'] {
   --focus: 46% 88%;
   --axis: 180deg;
+  --shade: #30182785;
+}
+/* Leave enough bleed to move the large printed halos without exposing an edge. */
+.paper[data-bg='mist']::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  z-index: -1;
   background:
     linear-gradient(var(--axis), #3c142482, transparent 22%, transparent 74%, #3c14248f),
     radial-gradient(ellipse var(--focus), #391828ad 8%, #45203380 42%, transparent 100%),
     #b85f3b url('/warm-mist.jpg') center / cover no-repeat;
-  --shade: #30182785;
+  animation: film-drift 11s ease-in-out infinite alternate paused;
 }
 #world:has(.paper[data-bg='mist'].active) .sky {
   opacity: 0;
+}
+.bubble {
+  position: absolute;
+  aspect-ratio: 1;
+  --radius: calc(24px + var(--drift));
+  background: radial-gradient(circle closest-side, #fff0cb 58%, #fff0cbb3 74%, transparent 100%);
+  animation: float-bubble linear infinite paused;
+}
+.bubble:nth-child(even) {
+  animation-direction: reverse;
+}
+.bubble:nth-child(3n) {
+  background: radial-gradient(circle closest-side, #ffd7b7 25%, #ffd7b78c 60%, transparent 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper[data-bg='mist'].active::after,
+  .paper.active .bubble {
+    animation-play-state: running;
+  }
+}
+@keyframes film-drift {
+  from {
+    transform: translate(-11px, 8px);
+  }
+  45% {
+    transform: translate(3px, -10px);
+  }
+  to {
+    transform: translate(11px, 5px);
+  }
+}
+@keyframes float-bubble {
+  from {
+    transform: translate(-50%, -50%) rotate(0turn) translateX(var(--radius));
+  }
+  50% {
+    opacity: 0.2;
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(1turn) translateX(var(--radius));
+  }
 }
 .paper[data-bg='winter'] {
   background:
@@ -355,16 +404,22 @@ nav,
   gap: 14px;
   pointer-events: auto;
 }
+#add,
+footer {
+  position: absolute;
+  bottom: max(27px, env(safe-area-inset-bottom));
+}
 #add {
+  right: max(3.3%, env(safe-area-inset-right));
   height: 44px;
   padding: 0 19px;
 }
 footer {
-  position: absolute;
-  bottom: max(27px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(93.4vw - 330px);
+  text-wrap: balance;
   text-align: center;
 }
 .actions button {
@@ -692,6 +747,9 @@ figcaption {
     height: 100vw;
     transform: translate(-50%, -50%) rotate(-90deg);
   }
+  .bubble {
+    rotate: 90deg;
+  }
   /* Extend the clear sky above the village without stretching the cabins. */
   .paper[data-bg='winter'] {
     background-position: center, center 3%;
@@ -726,6 +784,17 @@ figcaption {
   #add span {
     display: none;
   }
+  #add {
+    right: max(4%, env(safe-area-inset-right));
+  }
+  #manual,
+  footer {
+    max-width: calc(92vw - 96px);
+  }
+  #manual {
+    padding: 0;
+    text-wrap: balance;
+  }
   #add,
   .circle {
     padding: 0;
@@ -757,9 +826,6 @@ figcaption {
     display: none;
   }
   html:lang(en) .hint {
-    width: 90vw;
-    text-align: center;
-    text-wrap: balance;
     line-height: 1.45;
   }
   html:lang(en) #viewer-guide {
@@ -795,8 +861,9 @@ figcaption {
   header {
     top: 10px;
   }
+  #add,
   footer {
-    bottom: 9px;
+    bottom: max(9px, env(safe-area-inset-bottom));
   }
   .actions button {
     height: 38px;
@@ -830,6 +897,10 @@ figcaption {
   }
 }
 @media (max-width: 360px) {
+  footer .actions button {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
   .tools {
     gap: 4px;
   }

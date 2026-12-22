@@ -26,7 +26,7 @@ The interface is in Chinese. The labels below match the buttons in the app.
 
 ### Add your own photos
 
-Choose **添加照片** (Add photos) in the upper right to import one or more images. On small screens, look for the image icon with a plus sign. Your first import hides the sample photos. Remove all your photos to bring the samples back.
+Choose **添加照片** (Add photos) in the lower right to import one or more images. On small screens, look for the image icon with a plus sign. Your first import hides the sample photos. Remove all your photos to bring the samples back.
 
 Open an imported photo and choose **写留言** (Write a note) to add an optional caption of up to 80 characters. The trash button removes the photo and its note.
 
