@@ -593,6 +593,10 @@ h3 {
   color: var(--gold);
   margin: 24px 0 10px;
 }
+#instructions h3:first-of-type {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
 p,
 li {
   color: #d9dde7;
@@ -615,6 +619,20 @@ li {
 li svg {
   color: var(--gold);
   flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+li svg:not(.lucide) {
+  stroke-width: 2;
+}
+li svg.palm-move {
+  width: 34px;
+  height: 34px;
+  margin: -5px;
 }
 li span:last-child {
   margin-left: auto;
@@ -897,6 +915,10 @@ figcaption {
   }
 }
 @media (max-width: 360px) {
+  #instructions li {
+    gap: 7px;
+    font-size: 13px;
+  }
   footer .actions button {
     padding: 0 12px;
     white-space: nowrap;

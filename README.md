@@ -20,9 +20,9 @@ Open the **Local** URL printed by Vite. The default is [http://localhost:5173](h
 The interface is in Chinese. The labels below match the buttons in the app.
 
 1. **Light the tree.** Choose **开启手势** (Enable gestures), then raise one index finger and tap toward the camera. Move your finger sideways to rotate the tree and open your palm to reveal the album. To skip camera access, choose **不用摄像头，直接点亮** (Light without a camera) and drag to rotate. The lights stay on until you reload the page.
-2. **Open the album.** Select a glowing light or choose **展开回忆** (Open memories).
+2. **Open the album.** Select a glowing light or choose **展开相册** (Open album).
 3. **Browse photos.** Drag in any direction to turn the star field. Each print keeps its place in 3D space. Click the highlighted photo near the front to enlarge it. Click another photo to rotate it into view, or use the left and right arrow keys.
-4. **Return to the tree.** Press `Esc` to close an enlarged photo, then press it again or choose **收起回忆** (Close memories).
+4. **Return to the tree.** Press `Esc` to close an enlarged photo, then press it again or choose **收起相册** (Back to the tree).
 
 ### Add your own photos
 
@@ -39,12 +39,12 @@ Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or 
 | Raise one index finger and tap toward the camera anywhere in the frame | Light the tree at the start of each visit. |
 | Raise only your index finger and move it sideways | Rotate the tree. Move slowly for fine control or flick to let it coast to a stop. |
 | Open your palm | Scatter the tree and reveal the album. |
-| Turn your open palm left or right, or move it up or down | Rotate the star field. Return your palm to center before the next turn. |
+| Move your open hand up, down, left or right | Rotate the album. Return your hand to its starting position to repeat the motion. |
 | Pinch your thumb and index finger with the other fingers extended | Open the highlighted print. Release and pinch again to return to the star field. |
 | Raise only your index finger while viewing a photo | Tap toward the camera in the left quarter of the frame for the previous photo or the right quarter for the next one. The middle half is inactive. |
 | Make a fist in the star field | Close the album and reassemble the tree. |
 
-Start with your palm facing the camera. In the star field, a sideways sweep helps rotate the scene. In the photo viewer, the highlighted arrow shows which side is active. Pull your fingertip back slightly to tap again on the same side. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) in the upper right to release the camera.
+Start with your palm facing the camera. You can also turn your wrist left or right to rotate the album horizontally. In the photo viewer, the highlighted arrow shows which side is active. Pull your fingertip back slightly to tap again on the same side. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) in the upper right to release the camera.
 
 ## Build and deploy
 
