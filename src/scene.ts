@@ -121,58 +121,50 @@ function makeCloud(photoCount: number, density: number) {
   }
 
   // A wider lower canopy needs more grains per unit of height than the narrow crown.
+  // Keep the core inside the notches between the sweeping outer boughs.
   for (let i = 0; i < 36500 * density; i++) {
-    const y = 0.046 + 0.924 * random() ** 0.68
-    const spread = (y - 0.039) * 0.404 + 0.005
-    const r = spread * Math.sqrt(random()) * (0.87 + noise() * 0.23)
-    const falloff = 1 - 0.71 * y
+    const y = 0.041 + 0.879 * random() ** 0.63
+    const spread = 0.003 + (y - 0.04) * 0.31
+    const r = spread * Math.sqrt(random()) * (0.96 + noise() * 0.1)
     add(
-      polar(random() * tau, r, y + noise() * 0.018),
+      polar(random() * tau, r, y + noise() * 0.014),
       0.34 + random() ** 3 * 1.03,
-      (0.37 + random() * 0.79) * falloff,
+      (0.37 + random() * 0.79) * (0.84 - 0.48 * y),
     )
   }
 
-  // Unequal boughs in radial whorls. The fine outer sprays lift at the ends and thin out below.
+  // Tip height, reach, inner radius, drop from the collar, and offset of the shorter tips.
   const tiers = [
-    [0.15, 0.089],
-    [0.218, 0.14],
-    [0.306, 0.197],
-    [0.411, 0.253],
-    [0.522, 0.305],
-    [0.63, 0.358],
-    [0.741, 0.405],
-    [0.851, 0.432],
-    [0.932, 0.425],
+    [0.145, 0.073, 0.002, 0.115, -0.022],
+    [0.24, 0.134, 0.027, 0.133, 0.027],
+    [0.358, 0.19, 0.058, 0.139, -0.027],
+    [0.467, 0.249, 0.09, 0.148, 0.031],
+    [0.621, 0.33, 0.12, 0.194, -0.06],
+    [0.774, 0.396, 0.16, 0.202, -0.056],
+    [0.887, 0.445, 0.212, 0.17, 0.044],
   ]
-  tiers.forEach(([level, reach], tier) => {
-    const start = 0.16 * Math.sin(2.4 * tier)
-    // Tuck shorter, softer sprays between the main boughs, staggered vertically.
-    for (let j = 0; j < 16; j++) {
-      const secondary = j % 2 === 1
-      const a = start + (tau * j) / 16
-      const side = Math.sin(a)
-      const length = reach * (secondary ? 0.74 + 0.18 * random() : 0.93 + 0.11 * random())
-      const lift = secondary ? 0.024 + level * 0.031 : 0
-      const tip = level - lift + 0.038 * side * Math.sin(tier * 1.74) * level + noise() * 0.012
-      const brightness = (0.77 - 0.32 * level) * (0.78 + random() * 0.44) * (secondary ? 0.68 : 1)
-      const curl = 0.009 + random() * 0.021
-      const count = (secondary ? 70 + 440 * level : j % 4 === 0 ? 530 : 295) * density
-      for (let k = 0; k < count; k++) {
-        const u = 0.1 + 0.93 * random() ** 0.64
-        const radius = u * length + noise() * 0.011
-        const yaw = a + noise() * (0.47 - 0.33 * u)
-        const height = tip - (1 - u) ** 3 * (0.065 + 0.064 * level) - curl * u ** 6
-        const y =
-          height +
-          noise() * ((secondary ? 0.022 : 0.005) + 0.054 * (1 - u)) -
-          0.054 * radius * Math.cos(yaw)
-        add(
-          polar(yaw, radius, y),
-          0.41 + random() ** 3 * 1.02,
-          brightness * (0.53 + random() * 0.57) * (1 - 0.62 * u ** 9),
-        )
-      }
+  tiers.forEach(([level, reach, root, drop, offset], tier) => {
+    const count = (530 + 41400 * reach) * density
+    for (let i = 0; i < count; i++) {
+      const angle = random() * tau
+      const secondary = random() < 0.25
+      const phase = angle * 10 + tier * 2.4 + (secondary ? Math.PI : 0)
+      const lobe = (1 + Math.cos(phase)) * 0.5
+      const length = reach * (secondary ? 0.812 : 1) * (0.966 + 0.034 * lobe)
+      const u = random() ** 0.8
+      const r = root + (length - root) * u
+      const tip =
+        level +
+        (secondary ? offset : 0) +
+        level * (0.015 * Math.sin(3 * angle + tier) + 0.005 * (1 - lobe))
+      // Both edges meet at the curled tip, with shorter sprays staggered between layers.
+      const sweep = (0.013 + 0.027 * level) * u * u * (1 - u ** 5)
+      const upper = -drop * (1 - u) ** 1.55
+      const lower = (0.016 + 0.057 * level) * Math.sqrt(1 - u)
+      const thickness = secondary ? 0.46 : 1
+      const y = tip + (sweep + upper + (lower - upper) * random()) * thickness + noise() * 0.008
+      const light = (0.42 + 0.21 * u + 0.085 * level) * (0.8 + 0.35 * lobe) * (secondary ? 0.82 : 1)
+      add(polar(angle, r, y), 0.41 + random() ** 3 * 1.04, light * (0.57 + random() * 0.62))
     }
   })
 
@@ -213,29 +205,6 @@ function makeCloud(photoCount: number, density: number) {
       add(point, 0.36 + 0.64 * random(), 0.44 + random() * 0.54, true)
     }
   }
-
-  // Fill the shoulders of the boughs, leaving the bright core and fine tips distinct.
-  // Longer, lower tiers get more particles and broader sprays.
-  tiers.forEach(([level, reach], tier) => {
-    const count = 540 * level ** 1.25 * density
-    for (let j = 0; j < 12; j++) {
-      const angle = (tau * j) / 12 + tier * 0.39 + noise() * 0.14
-      const length = reach * (0.85 + random() * 0.17)
-      const tip = level + noise() * 0.042 + 0.038 * Math.sin(angle) * Math.sin(tier * 1.74) * level
-      for (let k = 0; k < count; k++) {
-        const u = 0.24 + 0.78 * random() ** 0.68
-        const r = length * u
-        const yaw = angle + noise() * (0.48 - 0.29 * u)
-        const rise = (1 - u) ** 2 * (0.09 + 0.094 * level) + 0.022 * u ** 5
-        const y = tip - rise + noise() * (0.061 - 0.039 * u) - 0.054 * r * Math.cos(yaw)
-        add(
-          polar(yaw, r, y),
-          0.42 + random() ** 3 * 1.05,
-          (0.26 + 0.46 * random()) * (1 - 0.56 * u ** 8),
-        )
-      }
-    }
-  })
 
   // Keep the original photo hit positions. A compact knot of sparks marks each one.
   for (const mark of markers) {
