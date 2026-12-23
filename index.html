@@ -85,11 +85,25 @@
       </div>
       <div class="hint"><i data-lucide="mouse"></i><span id="guide"></span></div>
     </footer>
-    <button id="add" data-label="add">
-      <i data-lucide="image-plus"></i><span data-text="add">添加照片</span>
+    <button id="manage" data-label="manage" aria-haspopup="dialog" disabled>
+      <i data-lucide="images"></i><span data-text="manage">管理照片</span>
     </button>
 
     <div id="message" role="status" hidden></div>
+    <dialog id="manager" class="panel" aria-labelledby="manager-title">
+      <button class="circle dismiss" data-label="close"><i data-lucide="x"></i></button>
+      <h2 id="manager-title" data-text="manage"></h2>
+      <p id="samples" data-text="samples"></p>
+      <div id="library"></div>
+      <p id="manager-status" role="status" hidden></p>
+      <div class="actions">
+        <button id="add"><i data-lucide="image-plus"></i><span data-text="add"></span></button>
+        <button id="remove-selected" disabled>
+          <i data-lucide="trash-2"></i><span data-text="remove"></span>
+        </button>
+      </div>
+      <input hidden type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" id="files" />
+    </dialog>
     <dialog id="instructions" class="panel" data-label="help">
       <button class="circle dismiss" data-label="close"><i data-lucide="x"></i></button>
       <h3 data-text="controls"></h3>
@@ -146,14 +160,13 @@
         </div>
       </form>
     </dialog>
-    <dialog id="confirm" class="panel">
-      <h2 data-text="confirm"></h2>
-      <p data-text="removal"></p>
+    <dialog id="confirm" class="panel" aria-labelledby="confirm-title" aria-describedby="removal">
+      <h2 id="confirm-title" data-text="confirm"></h2>
+      <p id="removal" data-text="removal"></p>
       <div class="actions">
         <button class="dismiss" data-text="cancel"></button><button class="primary" id="delete" data-text="remove"></button>
       </div>
     </dialog>
-    <input hidden type="file" multiple accept="image/*" id="files" />
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

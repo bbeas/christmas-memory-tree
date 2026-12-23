@@ -1,4 +1,4 @@
-import { entries, set, del } from 'idb-keyval'
+import { entries, set, delMany } from 'idb-keyval'
 
 export type Photo = { id: string; url: string; note: string; blob?: Blob; preview?: string }
 type Record = { note: string; blob: Blob; preview?: string }
@@ -20,19 +20,43 @@ export async function loadAlbum() {
   })
 }
 
-export async function addPhoto(file: File) {
+async function decodePhoto(file: File) {
   const image = new Image()
   image.src = URL.createObjectURL(file)
   try {
     await image.decode()
-    const canvas = document.createElement('canvas')
-    const ratio = Math.min(1, 2048 / Math.max(image.naturalWidth, image.naturalHeight))
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio))
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio))
+    return image
+  } catch (error) {
+    // A file picker can omit the MIME type or extension. Check the HEIF brand too.
+    const header = await file.slice(4, 12).text()
+    const heif = /^ftyp(heic|heix|hevc|hevx|mif1|msf1)$/.test(header) ||
+      /\.hei[cf]$/i.test(file.name) || /^image\/hei[cf](-sequence)?$/i.test(file.type)
+    if (!heif) throw error
+    // Load the worker only for unsupported HEICs. Encode once, after resizing.
+    const { heicTo } = await import('heic-to')
+    return heicTo({ blob: file, type: 'bitmap' })
+  } finally {
+    URL.revokeObjectURL(image.src)
+  }
+}
+
+export async function addPhoto(file: File) {
+  const image = await decodePhoto(file)
+  const canvas = document.createElement('canvas')
+  try {
+    const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width
+    const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height
+    const ratio = Math.min(1, 2048 / Math.max(width, height))
+    canvas.width = Math.max(1, Math.round(width * ratio))
+    canvas.height = Math.max(1, Math.round(height * ratio))
     const ctx = canvas.getContext('2d')!
     ctx.fillStyle = '#fff9ec'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+  } finally {
+    if ('close' in image) image.close()
+  }
+  try {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
     if (!blob) throw new Error('无法读取照片')
     const id = Date.now() + '-' + crypto.randomUUID()
@@ -60,7 +84,7 @@ export async function addPhoto(file: File) {
     await set(id, record)
     personal.unshift({ id, ...record, url: URL.createObjectURL(blob) })
   } finally {
-    URL.revokeObjectURL(image.src)
+    canvas.width = canvas.height = 0
   }
 }
 
@@ -70,9 +94,15 @@ export async function updateNote(photo: Photo, note: string) {
   photo.note = note
 }
 
-export async function removePhoto(photo: Photo) {
-  if (!photo.blob) return
-  await del(photo.id)
-  URL.revokeObjectURL(photo.url)
-  personal.splice(personal.indexOf(photo), 1)
+export async function removePhotos(photos: Photo[]) {
+  const selected = new Set(photos)
+  const targets = personal.filter(photo => selected.has(photo))
+  if (!targets.length) return
+  // Commit the entire selection in one transaction before retiring any URLs.
+  await delMany(targets.map(photo => photo.id))
+  for (let i = personal.length - 1; i >= 0; i--) {
+    if (!selected.has(personal[i])) continue
+    URL.revokeObjectURL(personal[i].url)
+    personal.splice(i, 1)
+  }
 }

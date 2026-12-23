@@ -20,7 +20,7 @@ import { AlbumGestures, type TapZone } from './album-gestures'
 import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
 import { createTree, measure } from './scene'
-import { album, loadAlbum, addPhoto, updateNote, removePhoto } from './album'
+import { album, loadAlbum, addPhoto, updateNote, removePhotos, type Photo } from './album'
 import { playMusic, stopMusic } from './music'
 
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
@@ -90,6 +90,11 @@ const viewer = $<HTMLDialogElement>('#viewer'),
 const note = $<HTMLDialogElement>('#note'),
   confirmDelete = $<HTMLDialogElement>('#confirm')
 const files = $<HTMLInputElement>('#files')
+const manager = $<HTMLDialogElement>('#manager')
+const manage = $('#manage')
+const removeSelected = $('#remove-selected')
+const library = $<HTMLDivElement>('#library')
+const managerStatus = $('#manager-status')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const fingerTurn = new FingerTurn()
 const scene = createTree($('#tree'), $('#lights'))
@@ -255,7 +260,7 @@ function animate(now: number) {
   requestAnimationFrame(animate)
   const dt = Math.min(0.08, (now - last) * 0.001)
   last = now
-  if (help.open) return
+  if (help.open || manager.open) return
   if (viewer.open) {
     // Keep the landing position in sync after paging or resizing, while
     // leaving the star field still for the rest of the viewing time.
@@ -498,7 +503,7 @@ function openPhoto(n: number) {
 $('#prev').onclick = () => openPhoto(index - 1)
 $('#next').onclick = () => openPhoto(index + 1)
 window.onkeydown = (e) => {
-  if (viewer.inert || files.disabled || note.open || confirmDelete.open || help.open) return
+  if (viewer.inert || files.disabled || note.open || confirmDelete.open || help.open || manager.open) return
   if (expanded && !viewer.open && e.key === 'Enter' && !document.activeElement?.closest('button'))
     orbit.openFocused()
   if (e.key === 'Escape' && !viewer.open && expanded) setExpanded(false)
@@ -516,17 +521,64 @@ function message(key: TextKey, count?: number) {
   clearTimeout(messageTimeout)
   messageTimeout = window.setTimeout(() => (label.hidden = true), 4200)
 }
+const selected = new Set<Photo>()
+function updateSelection() {
+  removeSelected.disabled = !selected.size || files.disabled
+  setText($('#remove-selected span'), selected.size ? 'removeSelected' : 'remove', selected.size)
+}
+function renderLibrary() {
+  selected.clear()
+  managerStatus.hidden = true
+  const photos = album().filter(photo => photo.blob)
+  $('#samples').hidden = photos.length > 0
+  library.hidden = removeSelected.hidden = !photos.length
+  library.replaceChildren(...photos.map((photo, i) => {
+    const tile = document.createElement('button')
+    tile.setAttribute('aria-pressed', 'false')
+    tile.setAttribute('aria-label', photo.note || t('photo', i + 1))
+    const image = document.createElement('img')
+    image.alt = ''
+    image.loading = 'lazy'
+    image.src = photo.preview ?? photo.url
+    tile.append(image)
+    tile.onclick = () => {
+      if (selected.has(photo)) selected.delete(photo)
+      else selected.add(photo)
+      tile.setAttribute('aria-pressed', String(selected.has(photo)))
+      managerStatus.hidden = true
+      updateSelection()
+    }
+    return tile
+  }))
+  updateSelection()
+}
+manage.onclick = () => {
+  resetInput()
+  orbit.stop()
+  renderLibrary()
+  manager.showModal()
+  library.scrollTop = 0
+}
+manager.onclose = () => {
+  selected.clear()
+  library.replaceChildren()
+}
 $('#add').onclick = () => files.click()
 files.onchange = async () => {
   const list = Array.from(files.files ?? [])
+  if (!list.length) return
   files.value = ''
-  files.disabled = true
-  $('#add').disabled = true
+  files.disabled = manage.disabled = $('#add').disabled = true
+  library.inert = true
+  managerStatus.hidden = true
+  updateSelection()
   $('#pages').inert = true
-  setText($('#add span'), 'adding')
-  setLabel($('#add'), 'adding')
+  const label = $('#add span')
+  setText(label, 'adding')
   let failed = 0
-  for (const file of list.reverse()) {
+  // Decode one file at a time so high-resolution HEICs don't compete for memory.
+  for (const [i, file] of list.reverse().entries()) {
+    if (list.length > 1) label.textContent = `${t('adding')} ${i + 1}/${list.length}`
     try {
       await addPhoto(file)
     } catch {
@@ -535,13 +587,17 @@ files.onchange = async () => {
   }
   index = 0
   refresh()
-  files.disabled = false
+  files.disabled = manage.disabled = $('#add').disabled = false
+  library.inert = false
   $('#pages').inert = false
-  $('#add').disabled = false
-  setText($('#add span'), 'add')
-  setLabel($('#add'), 'add')
-  if (failed) message('addError', failed)
-  else message('added')
+  setText(label, 'add')
+  const result = failed ? 'addError' : 'added'
+  if (manager.open) {
+    renderLibrary()
+    library.scrollTop = 0
+    setText(managerStatus, result, failed)
+    managerStatus.hidden = false
+  } else message(result, failed)
 }
 $('#edit').onclick = () => {
   $('textarea').value = album()[index].note
@@ -559,19 +615,33 @@ $('form').onsubmit = async (e) => {
     window.alert(t('saveError'))
   }
 }
-$('#remove').onclick = () => confirmDelete.showModal()
+let pendingRemoval: Photo[] = []
+function askToDelete(photos: Photo[]) {
+  if (!photos.length) return
+  pendingRemoval = photos
+  setText($('#confirm-title'), photos.length === 1 ? 'confirm' : 'confirmMany', photos.length)
+  confirmDelete.showModal()
+}
+$('#remove').onclick = () => askToDelete([album()[index]])
+removeSelected.onclick = () => askToDelete([...selected])
+confirmDelete.oncancel = event => {
+  if ($('#delete').disabled) event.preventDefault()
+}
+confirmDelete.onclose = () => { pendingRemoval = [] }
 $('#delete').onclick = async () => {
-  $('#delete').disabled = true
+  $('#delete').disabled = $('#confirm .dismiss').disabled = true
   try {
-    await removePhoto(album()[index])
+    await removePhotos(pendingRemoval)
     confirmDelete.close()
     index = Math.min(index, album().length - 1)
-    viewer.close()
+    if (viewer.open) viewer.close()
+    if (manager.open) renderLibrary()
     refresh()
   } catch {
     window.alert(t('removeError'))
+  } finally {
+    $('#delete').disabled = $('#confirm .dismiss').disabled = false
   }
-  $('#delete').disabled = false
 }
 
 function gestureBlocked() {
@@ -580,6 +650,7 @@ function gestureBlocked() {
     document.hidden ||
     files.disabled ||
     !!drag ||
+    manager.open ||
     help.open ||
     note.open ||
     confirmDelete.open
@@ -699,10 +770,9 @@ if (navigator.mediaDevices && !connection?.saveData) {
     // A failed background download can be retried when the user enables gestures.
   })
 }
-$('#add').disabled = true
 loadAlbum()
   .catch(() => message('storageError'))
   .finally(() => {
     refresh()
-    $('#add').disabled = false
+    manage.disabled = false
   })

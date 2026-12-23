@@ -26,9 +26,13 @@ The interface is in Chinese. The labels below match the buttons in the app.
 3. **Browse photos.** Drag in any direction to turn the star field. Each print keeps its place in 3D space. Click the highlighted photo near the front to enlarge it. Click another photo to rotate it into view, or use the left and right arrow keys.
 4. **Return to the tree.** Press `Esc` to close an enlarged photo, then press it again or choose **收起相册** (Back to the tree).
 
-### Add your own photos
+### Manage your photos
 
-Choose **添加照片** (Add photos) in the lower right to import one or more images. On small screens, look for the image icon with a plus sign. Your first import hides the sample photos. Remove all your photos to bring the samples back.
+Choose **管理照片** (Manage photos) in the lower right, then **添加照片** (Add photos) to import one or more images. On small screens, look for the stacked photos icon. Your first import hides the samples.
+
+You can import HEIC and HEIF photos alongside JPEGs. If the browser cannot open them directly, the app loads [heic-to](https://github.com/hoppergee/heic-to) on demand and converts them locally. Your original files stay unchanged.
+
+To delete photos, select their thumbnails in **Manage photos**, choose **删除** (Delete), and confirm. This deletes the selected photos and their notes from this browser. Deleting the last personal photo brings the samples back.
 
 Open an imported photo and choose **写留言** (Write a note) to add an optional caption of up to 80 characters. The trash button removes the photo and its note.
 

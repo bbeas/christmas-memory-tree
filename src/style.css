@@ -530,12 +530,12 @@ nav,
   gap: 14px;
   pointer-events: auto;
 }
-#add,
+#manage,
 footer {
   position: absolute;
   bottom: max(27px, env(safe-area-inset-bottom));
 }
-#add {
+#manage {
   right: max(3.3%, env(safe-area-inset-right));
   height: 44px;
   padding: 0 19px;
@@ -784,6 +784,93 @@ html:lang(en) li {
   height: 40px;
   font-size: 14px;
 }
+#manager {
+  width: min(620px, 92vw);
+  padding: clamp(18px, 4vw, 30px);
+}
+#manager[open] {
+  display: flex;
+  flex-direction: column;
+}
+#manager .dismiss {
+  top: 14px;
+  right: 14px;
+}
+#manager-title {
+  margin: 0 42px 20px 0;
+}
+#library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(95px, 29%), 1fr));
+  gap: 9px;
+  padding: 5px;
+  margin: -5px;
+  max-height: 55dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#library button {
+  position: relative;
+  aspect-ratio: 1;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  backdrop-filter: none;
+}
+#library img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+#library button::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  background: #1117;
+}
+#library [aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+#library [aria-pressed='true']::after {
+  content: '✓';
+  color: #211e20;
+  background: var(--gold);
+  border-color: var(--gold);
+}
+#manager-status {
+  margin-top: 12px;
+  font-size: 13px;
+}
+#manager .actions button {
+  padding-inline: clamp(10px, 3vw, 21px);
+  white-space: nowrap;
+  gap: 6px;
+  letter-spacing: normal;
+}
+#remove-selected:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+#remove-selected:enabled,
+#delete {
+  color: #ffb6a7;
+  border-color: #ffb6a780;
+}
+@media (max-width: 400px) {
+  #manager .actions svg {
+    display: none;
+  }
+}
 textarea {
   resize: none;
   font: 500 22px/1.4 var(--script);
@@ -925,10 +1012,10 @@ figcaption {
   #privacy span {
     display: block;
   }
-  #add span {
+  #manage span {
     display: none;
   }
-  #add {
+  #manage {
     right: max(4%, env(safe-area-inset-right));
   }
   #manual,
@@ -939,7 +1026,7 @@ figcaption {
     padding: 0;
     text-wrap: balance;
   }
-  #add,
+  #manage,
   .circle {
     padding: 0;
     width: 37px;
@@ -1002,7 +1089,7 @@ figcaption {
   header {
     top: 10px;
   }
-  #add,
+  #manage,
   footer {
     bottom: max(9px, env(safe-area-inset-bottom));
   }
@@ -1119,7 +1206,7 @@ figcaption {
   #next {
     right: 2%;
   }
-  #add,
+  #manage,
   nav .circle {
     width: 33px;
     height: 33px;
