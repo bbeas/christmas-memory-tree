@@ -1,5 +1,7 @@
 # Luminous Memories
 
+[Open Luminous Memories](https://bbeas.github.io/christmas-memory-tree/)
+
 Luminous Memories is an interactive Christmas photo album. Light up a tree made of golden particles, rotate it, then select a light to scatter the particles into a starry sky. Your photos appear as instant prints scattered among clusters of stars. Bring a photo to the front to open it and add a handwritten-style note.
 
 The app runs entirely in the browser on desktop and mobile. It uses TypeScript, Three.js, MediaPipe, and Vite. You can try it with nine sample photos and no camera, account, or backend.
@@ -47,6 +49,10 @@ Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or 
 Keep your palm facing the camera as you move your hand. In the photo viewer, the highlighted arrow shows which side is active. Pull your fingertip back slightly to tap again on the same side. Gestures pause while editing a note or confirming removal. Choose **关闭手势** (Disable gestures) in the upper right to release the camera.
 
 ## Build and deploy
+
+Every push to `main` triggers the [GitHub Pages workflow](https://github.com/bbeas/christmas-memory-tree/actions/workflows/pages.yml). It installs dependencies with `npm ci`, runs the production build and publishes only `dist/`. You can also run the workflow manually from the Actions tab.
+
+To preview the production build locally, run the following commands.
 
 ```sh
 npm run build
