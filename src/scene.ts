@@ -96,10 +96,12 @@ type Grain = {
   phase: number
   star: boolean
   lamp: boolean
+  sway?: [strength: number, phase: number]
 }
 
 // Print dark evergreen first, then flecks of brass and round champagne lights.
 const inks = ['#08251e', '#19503c', '#587955', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed']
+const pineFraction = 0.76
 
 // Both the topper and the smaller four-point stars use two faces of each
 // tapered ray: champagne on one side and warm white on the other.
@@ -136,7 +138,7 @@ function gild(grains: Grain[]) {
     } else if (g.lamp) {
       g.tone = 4
       g.power *= 0.48
-    } else if (u < 0.76) {
+    } else if (u < pineFraction) {
       g.tone = u < 0.32 ? 0 : u < 0.65 ? 1 : 2
       g.radius *= 1.72
       g.power *= 1.16
@@ -151,6 +153,7 @@ function gild(grains: Grain[]) {
       if (drift > 0.3 && g.tone === 5) {
         g.radius *= 1.65
         g.power *= 1.7
+        g.sway = [drift, g.phase]
       }
       g.source.x += (random() - 0.5) * drift * 0.78
       g.source.z += (random() - 0.5) * drift * 0.78
@@ -197,7 +200,7 @@ function makeCloud(photoCount: number, density: number, gilt: boolean) {
       y = ridge + v * width + ripple * 0.019 + (arm > 0.71 ? 0.16 * Math.cos(x * 6) : 0)
     }
     const sky = new Vector3(x, y, random() ** 3)
-    grains.push({
+    const grain: Grain = {
       source,
       // Light travels outwards from the heart of the tree, reaching the star last.
       arrival: star
@@ -211,7 +214,9 @@ function makeCloud(photoCount: number, density: number, gilt: boolean) {
       phase: random() * tau,
       star,
       lamp,
-    })
+    }
+    grains.push(grain)
+    return grain
   }
 
   // A wider lower canopy needs more grains per unit of height than the narrow crown.
@@ -237,7 +242,10 @@ function makeCloud(photoCount: number, density: number, gilt: boolean) {
     [0.774, 0.396, 0.16, 0.202, -0.056],
     [0.887, 0.445, 0.212, 0.17, 0.044],
   ]
+  // Three small sprays, anchored in tree space so they turn with their branches.
+  const movingTips = new Map([[2, 1.4], [4, 4.6], [5, 1.85]])
   tiers.forEach(([level, reach, root, drop, offset], tier) => {
+    const tipAngle = movingTips.get(tier)
     const count = (530 + 41400 * reach) * density
     for (let i = 0; i < count; i++) {
       const angle = random() * tau
@@ -258,7 +266,11 @@ function makeCloud(photoCount: number, density: number, gilt: boolean) {
       const thickness = secondary ? 0.46 : 1
       const y = tip + (sweep + upper + (lower - upper) * random()) * thickness + noise() * 0.008
       const light = (0.42 + 0.21 * u + 0.085 * level) * (0.8 + 0.35 * lobe) * (secondary ? 0.82 : 1)
-      add(polar(angle, r, y), 0.41 + random() ** 3 * 1.04, light * (0.57 + random() * 0.62))
+      const grain = add(polar(angle, r, y), 0.41 + random() ** 3 * 1.04, light * (0.57 + random() * 0.62))
+      if (gilt && tipAngle !== undefined && !secondary && u > 0.8 && grain.tone < pineFraction) {
+        const edge = 1 - Math.abs(angle - tipAngle) / 0.22
+        if (edge > 0) grain.sway = [0.32 * edge * ((u - 0.8) / 0.2) ** 2, tier]
+      }
     }
   })
 
@@ -373,9 +385,7 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
   const uniforms = {
     centers: { value: new Float32Array(clusterCount * 2) },
     screenSize: { value: [0, 0] },
-    treeTop: { value: 0 },
-    treeHeight: { value: 1 },
-    breeze: { value: 0 },
+    motionScale: { value: 0 },
     pixel: { value: 1 },
     time: { value: 0 },
     progress: { value: 0 },
@@ -390,12 +400,13 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     uniforms,
     vertexShader: `
       uniform vec2 screenSize;
-      uniform float treeTop, treeHeight, breeze;
+      uniform float motionScale;
       uniform float pixel, time, progress;
       uniform bool gilt;
       uniform vec3 inks[${inks.length}];
       attribute vec4 projected;
       attribute vec4 style;
+      attribute vec2 sway;
       uniform vec2 centers[${clusterCount}];
       varying vec4 light;
       varying float halo;
@@ -406,14 +417,9 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
         float depth=style.z;
         float beat=sin(time*(.68+depth)+phase);
         vec2 shift=vec2(sin(time*.21+phase),cos(time*.17+phase))*progress*(2.+depth*12.);
-        // Nearby needles sway together. Keep the trunk still and let the tips lift.
-        if (breeze > 0.) {
-          vec2 branch=(projected.xy-vec2(screenSize.x*.5,treeTop))/treeHeight;
-          float crown=1.-smoothstep(.03,.9,branch.y);
-          float tip=smoothstep(.02,.38,abs(branch.x));
-          float lean=sin(time*1.26-branch.y*3.)+.28*sin(time*2.09);
-          float ripple=sin(time*1.73+branch.y*16.-branch.x*5.);
-          shift+=breeze*vec2(crown*lean+.48*tip*ripple,tip*(.8*ripple+.24*lean));
+        if (motionScale > 0. && sway.x > 0.) {
+          float offset=sway.y*6.283185;
+          shift+=motionScale*sway.x*vec2(sin(time*1.26+offset),.65*sin(time*1.61+offset*2.));
         }
         // The moving dust uses the same interpolation as the CPU projection.
         if (style.w >= 0. && progress > 0.) {
@@ -461,15 +467,21 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
       uniforms.gilt.value = gilt
       material.blending = gilt ? NormalBlending : AdditiveBlending
       const style = new Float32Array(grains.length * 4)
-      grains.forEach((g, i) => style.set([g.tone, g.phase, g.sky.z, g.cluster], i * 4))
+      const sway = new Uint8Array(grains.length * 2)
+      grains.forEach((g, i) => {
+        style.set([g.tone, g.phase, g.sky.z, g.cluster], i * 4)
+        if (g.sway) {
+          sway[i * 2] = Math.round(g.sway[0] * 255)
+          sway[i * 2 + 1] = Math.round(g.sway[1] / tau * 255)
+        }
+      })
+      geometry.setAttribute('sway', new BufferAttribute(sway, 2, true))
       geometry.setAttribute('projected', new BufferAttribute(data, 4))
       geometry.setAttribute('style', new BufferAttribute(style, 4))
       geometry.setDrawRange(0, grains.length)
     },
-    resize({ w, h, top, height }: Layout, scale: number) {
+    resize({ w, h }: Layout, scale: number) {
       uniforms.screenSize.value = [w, h]
-      uniforms.treeTop.value = top
-      uniforms.treeHeight.value = height
       uniforms.pixel.value = scale
       renderer.setPixelRatio(scale)
       renderer.setSize(w, h, false)
@@ -482,8 +494,8 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
       if (changed) geometry.getAttribute('projected').needsUpdate = true
       uniforms.time.value = time
       uniforms.progress.value = p
-      uniforms.breeze.value = uniforms.gilt.value && time !== 0
-        ? view.height * 0.0055 * ignition * Math.max(0, 1 - p * 4) ** 2
+      uniforms.motionScale.value = uniforms.gilt.value && time !== 0
+        ? Math.min(4, view.height * 0.005) * ignition * Math.max(0, 1 - p * 4) ** 2
         : 0
       renderer.render(scene, camera)
     },
@@ -539,6 +551,8 @@ function canvasCloud(canvas: HTMLCanvasElement) {
   }
 }
 
+const verticalRay = 41
+
 // Cache the grain pattern so small stars stay crisp and never re-randomize in motion.
 function fourPointStar() {
   const random = randomGenerator()
@@ -558,7 +572,7 @@ function fourPointStar() {
       const { t, across, tone } = rayGrain(random)
       const scatter = random() ** 6 * 13
       const x = across * 2040 + (random() - 0.5) * scatter
-      const y = -t * (ray % 2 ? 41 : 35) + (random() - 0.5) * scatter
+      const y = -t * (ray % 2 ? verticalRay : 35) + (random() - 0.5) * scatter
       ctx.fillStyle = inks[tone]
       ctx.globalAlpha = 0.45 + random() * 0.55
       ctx.beginPath()
@@ -571,6 +585,7 @@ function fourPointStar() {
 
 function createStarlight(ctx: CanvasRenderingContext2D) {
   const sprite = fourPointStar()
+  const swingingStars = new Set([0, 1, 2, 3, 4, 7])
   const random = randomGenerator()
   // A shell with fixed positions, independent of photo count and selection.
   const count = 80
@@ -585,15 +600,22 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
     }
   })
   const v = new Vector3()
-  function stamp(x: number, y: number, size: number, tilt: number, opacity: number) {
+  function stamp(x: number, y: number, size: number, tilt: number, opacity: number, swing = 0) {
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(tilt)
+    if (swing) {
+      // Pivot at the tip of the upper ray in the tilted sprite's local frame.
+      const pivot = size * verticalRay / sprite.height
+      ctx.translate(0, -pivot)
+      ctx.rotate(swing)
+      ctx.translate(0, pivot)
+    }
     ctx.globalAlpha = opacity
     ctx.drawImage(sprite, -size / 2, -size / 2, size, size)
     ctx.restore()
   }
-  return (view: Layout, lights: Vector3[], p: number, ignition: number) => {
+  return (view: Layout, lights: Vector3[], p: number, ignition: number, time: number) => {
     const { w, h, height, galaxy } = view
     const scale = Math.max(0.7, Math.min(1.5, height / 620))
     if (p < 0.17) {
@@ -602,7 +624,10 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
       const lit = 0.04 + 0.96 * Math.min(1, Math.max(0, (ignition - 0.28) / 0.48))
       lights.forEach(({ x, y, z }, i) => {
         const depth = Math.min(1, 0.91 + z * 0.84)
-        stamp(x, y, size * (0.92 + 0.09 * depth) * fade, 0.22 * Math.sin(i * 8), lit * depth * fade)
+        const swing = time !== 0 && swingingStars.has(i)
+          ? 0.1 * ignition * fade * Math.sin(time * (1.85 + i * 0.07) + i * 1.7)
+          : 0
+        stamp(x, y, size * (0.92 + 0.09 * depth) * fade, 0.22 * Math.sin(i * 8), lit * depth * fade, swing)
       })
     }
     if (p <= 0.24) return
@@ -621,7 +646,7 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
 
 export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: false })
-  const renderer = gl ? gpuCloud(canvas, gl) : canvasCloud(lights)
+  const renderer = gl ? gpuCloud(canvas, gl) : canvasCloud(canvas)
   const overlay = lights.getContext('2d')!
   let drawStarlight: ReturnType<typeof createStarlight> | undefined
   const density = innerWidth < 640 ? 0.56 : 1
@@ -634,16 +659,15 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
   let lastAngle = Infinity
   let lastProgress = -1
   let lastIgnition = -1
+  let lastSwingFrame = 0
   const projected: Vector3[] = []
   function resize(layout: Layout) {
     view = layout
     const pixel = Math.min(devicePixelRatio, 2)
     renderer.resize(layout, pixel)
-    if (gl) {
-      lights.width = Math.round(layout.w * pixel)
-      lights.height = Math.round(layout.h * pixel)
-      overlay.scale(pixel, pixel)
-    }
+    lights.width = Math.round(layout.w * pixel)
+    lights.height = Math.round(layout.h * pixel)
+    overlay.scale(pixel, pixel)
     lastProgress = -1
   }
   function setPhotos(count: number, useGilt = gilt) {
@@ -670,10 +694,13 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
       else if (p === 1 || !gilt) projected.length = 0
     }
     if (changed || moved || time !== 0) renderer.draw(time, p, changed, view, ignition)
-    if (gilt && (changed || moved)) {
-      if (gl) overlay.clearRect(0, 0, view.w, view.h)
+    const swingFrame = Math.floor(time * 30)
+    const swinging = p === 0 && ignition > 0 && projected.length > 0 && swingFrame !== lastSwingFrame
+    if (gilt && (changed || moved || swinging)) {
+      lastSwingFrame = swingFrame
+      overlay.clearRect(0, 0, view.w, view.h)
       drawStarlight ??= createStarlight(overlay)
-      drawStarlight(view, projected, p, ignition)
+      drawStarlight(view, projected, p, ignition, time)
     }
   }
   function projectLights(angle: number) {
@@ -691,7 +718,7 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
     setPhotos,
     photoOrigins: (angle: number) => gilt ? projectLights(angle) : undefined,
     setGilt(enabled: boolean) {
-      if (gl && gilt && !enabled) overlay.clearRect(0, 0, view.w, view.h)
+      if (gilt && !enabled) overlay.clearRect(0, 0, view.w, view.h)
       if (lampCount < 0) gilt = enabled
       else setPhotos(lampCount, enabled)
     },
