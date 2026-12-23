@@ -45,7 +45,7 @@ for (const sign of [-1, 1]) {
 }
 
 // Pinch gaps are measured in palm lengths, in camera space before normalization.
-function pinchSequence(aspect: number, dt: number, touch = true) {
+function pinchSequence(aspect: number, dt: number, touch = true, side = 1) {
   const actions: string[] = []
   const noop = () => {}
   const gestures = new AlbumGestures({
@@ -62,13 +62,22 @@ function pinchSequence(aspect: number, dt: number, touch = true) {
     const palm = 0.14
     const points = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.73, z: 0 }))
     points[9].y -= palm * aspect * (pose === 'tilted' ? 0.7 : 1)
-    points[5].x -= palm * 0.42
-    points[17].x += palm * 0.42
+    points[5].x -= side * palm * 0.42
+    points[17].x += side * palm * 0.42
     points[8].y -= palm * aspect * 1.35
     points[4].y = points[8].y + (gap ?? 0) * palm * aspect
     for (const tip of [12, 16, 20]) {
       points[tip - 2].y -= palm * aspect * 1.25
-      points[tip].y -= palm * aspect * (pose === 'folded' ? 0.7 : pose === 'relaxed' ? 1.31 : 1.7)
+      const curled = pose === 'folded' || pose === 'opposed'
+      points[tip].y -= palm * aspect * (curled ? 0.7 : pose === 'relaxed' ? 1.31 : 1.7)
+    }
+    if (pose === 'opposed') {
+      // The fingertips meet off to the thumb side with the other fingers curled.
+      points[3].x -= side * palm * 0.8
+      points[3].y -= palm * aspect * 0.88
+      points[7].x -= side * palm * 0.42
+      points[7].y -= palm * aspect * 1.48
+      points[8].x = points[4].x = 0.5 - side * palm * 0.65
     }
     gestures.sample(mode, gap === null ? undefined : points, pose === 'fist' ? 'Closed_Fist' : 'None', aspect, now)
   }
@@ -127,6 +136,39 @@ for (const aspect of [9 / 16, 3 / 4, 4 / 3, 16 / 9]) {
   expect(0)
   frame(0.22)
   expect(1)
+}
+
+for (const side of [-1, 1]) {
+  for (const touch of [false, true]) {
+    for (const mode of ['sky', 'viewer'] as const) {
+      const { frame, expect } = pinchSequence(16 / 9, 40, touch, side)
+      frame(0.75, mode, 'opposed')
+      frame(0.33, mode, 'opposed')
+      frame(null, mode)
+      expect(0)
+      frame(0.37, mode, 'opposed')
+      expect(1)
+      for (const gap of [0.28, 0.34, 0.19, 0.38, 0.22]) frame(gap, mode, 'opposed')
+      expect(1)
+      frame(0.7, mode)
+      frame(0.32, mode, 'relaxed')
+      frame(0.29, mode, 'relaxed')
+      expect(2)
+      frame(0.7, mode)
+      frame(0.2, mode, 'fist')
+      frame(0.19, mode, 'fist')
+      expect(2)
+      frame(0.65, mode, 'opposed')
+      frame(0.3, mode, 'opposed')
+      frame(0.29, mode, 'opposed')
+      expect(3)
+      const next = mode === 'sky' ? 'viewer' : 'sky'
+      for (const gap of [0.25, 0.19, 0.35, 0.25]) frame(gap, next, 'opposed')
+      expect(3)
+      for (const gap of [0.7, 0.46, 0.43, 0.39, 0.31, 0.28]) frame(gap, next, 'opposed')
+      expect(4)
+    }
+  }
 }
 
 type Frame = { x?: number; tilt?: number; scale?: number; shorten?: number; lost?: boolean }
