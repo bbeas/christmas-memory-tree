@@ -275,7 +275,8 @@ function animate(now: number) {
     ? Number(expanded)
     : Math.max(0, Math.min(1, progress + dt * (expanded ? 0.78 : -0.99)))
   const p = progress * progress * (3 - 2 * progress)
-  const moved = orbit.advance(dt, p, layout)
+  const origins = p > 0 && p < 1 ? scene.photoOrigins(turn) : undefined
+  const moved = orbit.advance(dt, p, layout, origins)
   // While waiting for a tap, keep the dim tree still so camera frames get priority.
   const waitingForTap = !!camera && ignitionStart === undefined
   scene.draw(reduced || waitingForTap ? 0 : now * 0.001, turn, p, moved, ignition)

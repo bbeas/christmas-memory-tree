@@ -175,10 +175,10 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     dragging = false
   }
 
-  function draw(progress: number, { w, h, galaxy }: Layout) {
-    container.hidden = progress < 0.09
+  function draw(progress: number, { w, h, galaxy }: Layout, origins?: Vector3[]) {
+    container.hidden = progress === 0 || (!origins && progress < 0.09)
     if (!prints.length || container.hidden) return
-    const p = (progress - 0.09) / 0.91
+    const p = Math.max(0, (progress - 0.09) / 0.91)
     const { center, radiusX, radiusY, stars } = galaxy
     // Measure angular proximity before projection. Even a sparse part of the
     // sphere has a nearest print. Keep it selected through small hand tremors.
@@ -231,7 +231,10 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
       const front = i === focused
       const depth = (z + 1.03) / 2.06
       const approach = Math.exp((view.z - 1) * 10)
-      const scale = (0.1 + 0.9 * p) * prints[i].scale
+      const origin = origins?.[i]
+      const scale = origin
+        ? (1 - progress) * 8 / galaxy.size + progress * prints[i].scale
+        : (0.1 + 0.9 * p) * prints[i].scale
       // Let passing prints disappear softly behind nearer ones, without moving their coordinates.
       let opacity = Math.min(0.94, 0.24 + 0.8 * depth ** 1.45)
       if (!front) {
@@ -246,8 +249,12 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
       const yaw = -view.x * 31
       const pitch = view.y * 22
       const tilt = place.tilt * (1 - 0.8 * approach)
-      card.style.transform = `translate3d(${w / 2 + dx * p}px,${center + dy * p}px,0) translate(-50%,-50%) perspective(950px) scale(${scale}) rotateY(${yaw}deg) rotateX(${pitch}deg) rotateZ(${tilt}deg)`
-      card.style.opacity = String(p * (front ? 1 : opacity))
+      const x = w / 2 + dx * p + (origin ? (origin.x - w / 2) * (1 - p) : 0)
+      const y = center + dy * p + (origin ? (origin.y - center) * (1 - p) : 0)
+      card.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) perspective(950px) scale(${scale}) rotateY(${yaw}deg) rotateX(${pitch}deg) rotateZ(${tilt}deg)`
+      const emerge = Math.min(1, progress / 0.16)
+      const alpha = front ? 1 : opacity
+      card.style.opacity = String(origin ? emerge * (1 - p + p * alpha) : p * alpha)
       card.style.pointerEvents = !front && opacity < 0.15 ? 'none' : ''
       card.style.filter = `brightness(${front ? 1 : 0.61 + 0.4 * depth})`
       card.style.zIndex = String(front ? 3000 : Math.round(1000 + z * 900))
@@ -255,6 +262,7 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
       card.classList.toggle('distant', depth < 0.48)
       card.tabIndex = front ? 0 : -1
     }
+    galaxy.rotation.copy(rotation)
     stars.forEach((star, i) => {
       const print = prints[i % prints.length]
       star.x = print.dx / w
@@ -262,7 +270,7 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
     })
   }
 
-  function advance(dt: number, progress: number, view: Layout) {
+  function advance(dt: number, progress: number, view: Layout, origins?: Vector3[]) {
     if (target) {
       rotation.slerp(target, 1 - Math.exp(-dt * 8))
       if (rotation.angleTo(target) < 0.002) {
@@ -278,7 +286,7 @@ export function createOrbit(open: (index: number) => void, reduced: boolean) {
       velocity.multiplyScalar(decay)
     }
     if (!dirty && progress === previousProgress) return false
-    draw(progress, view)
+    draw(progress, view, origins)
     previousProgress = progress
     dirty = false
     return true

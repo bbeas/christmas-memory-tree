@@ -61,7 +61,7 @@ To share a custom album with visitors, replace `public/photos/1.jpg` through `pu
 
 ## Assets
 
-Use the palette button in the upper right to cycle through **松绿星纹** (Pine & Stars, the default), **暖光胶片** (Warm Film), **雪夜木屋** (Snowy Cabin), and **墨夜流金** (Midnight Gilt). The browser remembers your choice when local storage is available. Append `?bg=pattern`, `?bg=mist`, `?bg=winter`, or `?bg=gilt` to preview a theme.
+Use the palette button in the upper right to cycle through **墨夜流金** (Midnight Gilt, the default), **松绿星纹** (Pine & Stars), **暖光胶片** (Warm Film), and **雪夜木屋** (Snowy Cabin). The browser remembers your choice when local storage is available. Append `?bg=gilt`, `?bg=pattern`, `?bg=mist`, or `?bg=winter` to preview a theme.
 
 Midnight Gilt uses procedural paper grain, muted evergreen particles and champagne highlights on a charcoal background.
 

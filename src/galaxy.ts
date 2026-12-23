@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
 
 export const clusterCount = 9
 
@@ -13,6 +13,7 @@ export function galaxy(w: number, h: number) {
     center: top + space / 2,
     radiusX: w * 0.48 - size * 0.26,
     radiusY: space * 0.48 - size * 0.245,
+    rotation: new Quaternion(),
     stars: Array.from({ length: clusterCount }, () => ({ x: 0, y: 0.5 })),
   }
 }

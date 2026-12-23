@@ -51,13 +51,38 @@ const marks = [
   [0.83, 0.68],
   [-0.6, 0.87],
 ]
-function lamps(count: number) {
+function lamps(count: number, gilt: boolean) {
   const random = randomGenerator()
-  return Array.from({ length: Math.min(count, 36) }, (_, i) => {
+  const points = Array.from({ length: Math.min(count, gilt ? marks.length : 36) }, (_, i) => {
     const [u, y] = marks[i] ?? [random() * 1.75 - 0.875, 0.22 + random() * 0.66]
     const angle = Math.asin(u)
-    return polar(angle, 0.033 + y * 0.335, y)
+    const point = polar(angle, 0.033 + y * 0.335, y)
+    if (gilt && i % 2) point.z *= -1
+    return point
   })
+  // Keep the original composition for the sample album. Space extra stars
+  // across the canopy in both the initial view and the rotating 3D tree.
+  while (gilt && points.length < count) {
+    let best = -1
+    let pick = new Vector3()
+    for (let trial = 0; trial < 32; trial++) {
+      const y = 0.13 + 0.76 * random() ** 0.67
+      const candidate = polar(Math.asin(random() * 1.88 - 0.94), 0.033 + y * 0.335, y)
+      if (points.length % 2) candidate.z *= -1
+      let gap = Infinity
+      for (const other of points) {
+        const dx = candidate.x - other.x
+        const dy = candidate.y - other.y + (candidate.z - other.z) * 0.083
+        gap = Math.min(gap, dx * dx + dy * dy, candidate.distanceToSquared(other))
+      }
+      if (gap > best) {
+        best = gap
+        pick = candidate
+      }
+    }
+    points.push(pick)
+  }
+  return points
 }
 
 type Grain = {
@@ -74,8 +99,16 @@ type Grain = {
 }
 
 // Print dark evergreen first, then flecks of brass and round champagne lights.
-const inks = ['#202c28', '#364539', '#60674a', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed', '#fff3cb']
-const lampInk = 7
+const inks = ['#202c28', '#364539', '#60674a', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed']
+
+// Both the topper and the smaller four-point stars use two faces of each
+// tapered ray: champagne on one side and warm white on the other.
+function rayGrain(random: () => number) {
+  const t = 1 - random() ** 0.64
+  const across = (random() - 0.5) * 0.013 * (1 - t) ** 2
+  return { t, across, tone: across > 0 ? 4 : 6 }
+}
+
 function gild(grains: Grain[]) {
   const random = randomGenerator()
   const pine: Grain[] = []
@@ -83,7 +116,6 @@ function gild(grains: Grain[]) {
   for (const g of grains) {
     const u = g.tone
     if (!g.star) {
-      // Lamp centers share their positions with the photo hit targets.
       g.source.x *= 0.89
       g.source.z *= 0.89
     }
@@ -91,9 +123,8 @@ function gild(grains: Grain[]) {
       // Cross two sprays at right angles so the star stays legible in profile.
       const ray = Math.floor(u * 8)
       const angle = ray * tau / 8 + 0.13
-      const t = 1 - random() ** 0.64
+      const { t, across, tone } = rayGrain(random)
       const along = t * (ray % 2 ? 0.024 : 0.03)
-      const across = (random() - 0.5) * 0.013 * (1 - t) ** 2
       const lateral = Math.sin(angle) * along + Math.cos(angle) * across
       const side = random() < 0.5
       g.source.set(
@@ -101,10 +132,10 @@ function gild(grains: Grain[]) {
         -Math.cos(angle) * along + Math.sin(angle) * across,
         side ? lateral : 0,
       )
-      g.tone = across > 0 ? 4 : 6
+      g.tone = tone
     } else if (g.lamp) {
-      g.tone = g.radius > 2 ? lampInk : 4
-      g.power *= g.radius > 2 ? 1.4 : 0.48
+      g.tone = 4
+      g.power *= 0.48
     } else if (u < 0.76) {
       g.tone = u < 0.32 ? 0 : u < 0.65 ? 1 : 2
       g.radius *= 1.55
@@ -139,7 +170,7 @@ function makeCloud(photoCount: number, density: number, gilt: boolean) {
   const random = randomGenerator()
   const noise = () => random() + random() + random() - 1.5
   const grains: Grain[] = []
-  const markers = lamps(photoCount)
+  const markers = lamps(photoCount, gilt)
 
   function add(source: Vector3, radius: number, power: number, star = false, lamp = false) {
     // Keep a sparse field behind the galaxy. Split the rest between diffuse
@@ -269,14 +300,17 @@ function makeCloud(photoCount: number, density: number, gilt: boolean) {
     }
   }
 
-  // Keep the original photo hit positions. A compact knot of sparks marks each one.
+  // A compact knot of sparks marks each photo.
   for (const mark of markers) {
     for (let i = 0; i < 45; i++) {
       const spread = 0.005 + 0.027 * random() ** 3
       const pos = mark.clone().add(new Vector3(noise(), noise(), noise()).multiplyScalar(spread))
       add(pos, 0.51 + random() * 0.87, 0.4 + random() * 0.56, false, true)
     }
-    add(mark, 4.15, 1, false, true)
+    if (gilt) {
+      mark.x *= 0.89
+      mark.z *= 0.89
+    } else add(mark, 4.15, 1, false, true)
   }
   return { grains: gilt ? gild(grains) : grains, markers }
 }
@@ -377,8 +411,7 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
         vec2 uv=(projected.xy+shift)/screenSize;
         gl_Position=vec4(uv.x*2.-1.,1.-uv.y*2.,0.,1.);
         float energy=projected.w*(.88+.12*beat);
-        float glow=smoothstep(.88,1.65,projected.z);
-        if (gilt) glow=int(style.x)==${lampInk} ? 1.-progress : 0.;
+        float glow=gilt ? 0. : smoothstep(.88,1.65,projected.z);
         radius=max(.62,projected.z*pixel);
         // Keep printed edges about one device pixel wide, even on large lights.
         feather=gilt ? mix(min(.48,.6/radius),.48,progress) : .48;
@@ -392,7 +425,7 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
           tint=mix(tint,vec3(.94,.82,.63),progress*.68);
         }
         light=vec4(tint,energy*min(1.,projected.z*pixel*1.7));
-        halo=gilt ? .4*glow : glow;
+        halo=glow;
       }`,
     fragmentShader: `
       varying vec4 light;
@@ -477,7 +510,7 @@ function canvasCloud(canvas: HTMLCanvasElement) {
           ctx.beginPath()
           ctx.arc(x, y, r, 0, tau)
           ctx.fill()
-          if (printed && colors[i] !== inks[lampInk]) continue
+          if (printed) continue
           ctx.globalAlpha = alpha * 0.13
           ctx.beginPath()
           ctx.arc(x, y, r * 2.4, 0, tau)
@@ -488,9 +521,91 @@ function canvasCloud(canvas: HTMLCanvasElement) {
   }
 }
 
+// Cache the grain pattern so small stars stay crisp and never re-randomize in motion.
+function fourPointStar() {
+  const random = randomGenerator()
+  const sprite = document.createElement('canvas')
+  sprite.width = sprite.height = 96
+  const ctx = sprite.getContext('2d')!
+  ctx.translate(48, 48)
+  const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, 48)
+  haze.addColorStop(0, '#ffda9466')
+  haze.addColorStop(0.48, '#ffce7c12')
+  haze.addColorStop(1, '#ffcb7500')
+  ctx.fillStyle = haze
+  ctx.fillRect(-48, -48, 96, 96)
+  for (let ray = 0; ray < 4; ray++) {
+    ctx.rotate(tau / 4)
+    for (let i = 0; i < 166; i++) {
+      const { t, across, tone } = rayGrain(random)
+      const scatter = random() ** 6 * 13
+      const x = across * 2040 + (random() - 0.5) * scatter
+      const y = -t * (ray % 2 ? 41 : 35) + (random() - 0.5) * scatter
+      ctx.fillStyle = inks[tone]
+      ctx.globalAlpha = 0.45 + random() * 0.55
+      ctx.beginPath()
+      ctx.arc(x, y, 0.8 + random() * 1.55, 0, tau)
+      ctx.fill()
+    }
+  }
+  return sprite
+}
+
+function createStarlight(ctx: CanvasRenderingContext2D) {
+  const sprite = fourPointStar()
+  const random = randomGenerator()
+  // A shell with fixed positions, independent of photo count and selection.
+  const count = 80
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+  const stars = Array.from({ length: count }, (_, i) => {
+    const y = 1 - 2 * (i + random()) / count
+    const direction = polar(i * goldenAngle + random() * 0.52, Math.sqrt(1 - y * y), y)
+    return {
+      point: direction.multiplyScalar(0.77 + 0.32 * random()),
+      size: 9 + 21 * random() ** 2,
+      tilt: random() * 0.9 - 0.45,
+    }
+  })
+  const v = new Vector3()
+  function stamp(x: number, y: number, size: number, tilt: number, opacity: number) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(tilt)
+    ctx.globalAlpha = opacity
+    ctx.drawImage(sprite, -size / 2, -size / 2, size, size)
+    ctx.restore()
+  }
+  return (view: Layout, lights: Vector3[], p: number, ignition: number) => {
+    const { w, h, height, galaxy } = view
+    const scale = Math.max(0.7, Math.min(1.5, height / 620))
+    if (p < 0.17) {
+      const size = scale * Math.max(23, Math.min(37, 190 / Math.sqrt(lights.length)))
+      const fade = Math.max(0, 1 - p * 6)
+      const lit = 0.04 + 0.96 * Math.min(1, Math.max(0, (ignition - 0.28) / 0.48))
+      lights.forEach(({ x, y, z }, i) => {
+        const depth = Math.min(1, 0.91 + z * 0.84)
+        stamp(x, y, size * (0.92 + 0.09 * depth) * fade, 0.22 * Math.sin(i * 8), lit * depth * fade)
+      })
+    }
+    if (p <= 0.24) return
+    const emerge = (p - 0.24) / 0.76
+    for (const star of stars) {
+      v.copy(star.point).applyQuaternion(galaxy.rotation)
+      const perspective = 1.74 / (2 - v.z)
+      const depth = (v.z + 1.1) / 2.2
+      const x = w / 2 + v.x * w * 0.54 * perspective * p
+      const y = galaxy.center + v.y * h * 0.61 * perspective * p
+      const size = star.size * scale * (0.55 + depth * 0.64) * emerge
+      stamp(x, y, size, star.tilt, (0.36 + 0.6 * depth) * emerge)
+    }
+  }
+}
+
 export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: false })
   const renderer = gl ? gpuCloud(canvas, gl) : canvasCloud(lights)
+  const overlay = lights.getContext('2d')!
+  let drawStarlight: ReturnType<typeof createStarlight> | undefined
   const density = innerWidth < 640 ? 0.56 : 1
   let view: Layout
   let grains: Grain[] = []
@@ -504,7 +619,13 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
   const projected: Vector3[] = []
   function resize(layout: Layout) {
     view = layout
-    renderer.resize(layout, Math.min(devicePixelRatio, 2))
+    const pixel = Math.min(devicePixelRatio, 2)
+    renderer.resize(layout, pixel)
+    if (gl) {
+      lights.width = Math.round(layout.w * pixel)
+      lights.height = Math.round(layout.h * pixel)
+      overlay.scale(pixel, pixel)
+    }
     lastProgress = -1
   }
   function setPhotos(count: number, useGilt = gilt) {
@@ -527,28 +648,47 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
       lastIgnition = ignition
       lastAngle = angle
       lastProgress = p
-      projected.length = 0
-      if (p < 0.54) {
-        for (const mark of markers) {
-          const v = mark.clone().applyAxisAngle(axis, angle)
-          v.x = view.w * 0.5 + v.x * Math.min(view.height, view.w * 1.07)
-          v.y = view.top + view.height * (v.y + v.z * 0.083)
-          projected.push(v)
-        }
-      }
+      if (p === 0 || (!gilt && p < 0.54)) projectLights(angle)
+      else if (p === 1 || !gilt) projected.length = 0
     }
     if (changed || moved || time !== 0) renderer.draw(time, p, changed, view)
+    if (gilt && (changed || moved)) {
+      if (gl) overlay.clearRect(0, 0, view.w, view.h)
+      drawStarlight ??= createStarlight(overlay)
+      drawStarlight(view, projected, p, ignition)
+    }
+  }
+  function projectLights(angle: number) {
+    projected.length = markers.length
+    markers.forEach((mark, i) => {
+      const v = (projected[i] ??= new Vector3())
+      v.copy(mark).applyAxisAngle(axis, angle)
+      v.x = view.w * 0.5 + v.x * Math.min(view.height, view.w * 1.07)
+      v.y = view.top + view.height * (v.y + v.z * 0.083)
+    })
+    return projected
   }
   return {
     resize,
     setPhotos,
+    photoOrigins: (angle: number) => gilt ? projectLights(angle) : undefined,
     setGilt(enabled: boolean) {
+      if (gl && gilt && !enabled) overlay.clearRect(0, 0, view.w, view.h)
       if (lampCount < 0) gilt = enabled
       else setPhotos(lampCount, enabled)
     },
     draw,
     hit(x: number, y: number) {
-      return projected.findIndex((m) => m.z >= -0.03 && Math.hypot(x - m.x, y - m.y) < 20)
+      let nearest = -1
+      let distance = 20
+      projected.forEach((m, i) => {
+        const d = Math.hypot(x - m.x, y - m.y)
+        if ((gilt || m.z >= -0.03) && d < distance) {
+          nearest = i
+          distance = d
+        }
+      })
+      return nearest
     },
   }
 }
