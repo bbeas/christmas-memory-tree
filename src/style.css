@@ -280,14 +280,11 @@ body {
   font-size: clamp(21px, 3vh, 28px);
   letter-spacing: 0.06em;
 }
-#ignite,
-#manual {
+#ignite {
   background: transparent;
   border: 0;
   color: white;
   backdrop-filter: none;
-}
-#ignite {
   pointer-events: auto;
   flex-direction: column;
   height: auto;
@@ -311,9 +308,23 @@ html:lang(en) #ignite {
   bottom: max(22px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  white-space: nowrap;
+  width: max-content;
+  max-width: 92vw;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 15px 8px 20px;
+  gap: 7px;
   font-size: 13px;
-  opacity: 0.76;
+  letter-spacing: 0.025em;
+  text-wrap: balance;
+}
+#manual svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+#manual:active {
+  background: rgb(215 234 255 / 22%);
 }
 @media (prefers-reduced-motion: reduce) {
   .paper,
@@ -372,9 +383,6 @@ button:disabled {
   cursor: wait;
 }
 @media (hover: hover) {
-  #manual:hover {
-    opacity: 1;
-  }
   button:not(.card):hover {
     border-color: rgb(241 248 255 / 48%);
     background: rgb(215 234 255 / 16%);
@@ -545,6 +553,10 @@ footer {
   width: 21px;
   height: 21px;
 }
+.hint,
+#viewer-guide {
+  font-size: 11px;
+}
 .hint {
   margin-top: 17px;
   display: flex;
@@ -552,7 +564,6 @@ footer {
   align-items: center;
   gap: 8px;
   color: #e0e2e6cf;
-  font-size: 13px;
   letter-spacing: 0.08em;
 }
 .hint svg {
@@ -902,7 +913,6 @@ textarea {
 #viewer-guide {
   position: absolute;
   top: max(4%, env(safe-area-inset-top));
-  font-size: clamp(11px, 2.9vw, 13px);
   letter-spacing: 0.06em;
   color: #e0e2e6cf;
   pointer-events: none;
@@ -998,13 +1008,8 @@ figcaption {
   #privacy span {
     display: block;
   }
-  #manual,
   footer {
     max-width: calc(92vw - 96px);
-  }
-  #manual {
-    padding: 0;
-    text-wrap: balance;
   }
   .circle {
     padding: 0;
@@ -1025,7 +1030,6 @@ figcaption {
     font-size: 14px;
   }
   .hint {
-    font-size: 12px;
     margin-top: 15px;
     letter-spacing: 0.04em;
   }

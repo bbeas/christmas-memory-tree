@@ -24,7 +24,10 @@
       <button id="ignite" hidden><span data-text="light"></span><span data-text="tap"></span></button>
       <span id="tutorial-step" hidden></span>
     </div>
-    <button id="manual" data-text="manual">Light the tree without a camera</button>
+    <button id="manual">
+      <span data-text="manual">Light the tree without a camera</span>
+      <i data-lucide="chevron-right" aria-hidden="true"></i>
+    </button>
     <div class="greeting">
       <h1 lang="en">
         <span>Merry</span> Christmas
@@ -46,7 +49,7 @@
           <circle cx="31%" cy="76%" r="1.1"/>
         </svg>
       </h1>
-      <div class="dedication">
+      <div class="dedication" hidden>
         <span class="recipient" data-text="recipient"></span>
         <p><span data-text="greeting"></span><span data-text="greetingEnd"></span></p>
         <span class="signature" data-text="signature"></span>

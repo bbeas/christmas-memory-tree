@@ -38,7 +38,7 @@ Open an imported photo and choose **写留言** (Write a note) to add an optiona
 
 ### Optional hand gestures
 
-Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or open the site on the same device via `localhost` or `127.0.0.1`. Music starts when you select **开启手势**. The tree plays a rising chime when it opens and a falling chime when it closes. Use the music note in the upper right to mute or resume both music and chimes. The app loads the gesture model after permission is granted. Camera frames and gesture data are processed on your device and are never saved or uploaded.
+Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or open the site on the same device via `localhost` or `127.0.0.1`. Music starts when you select **开启手势**. The tree plays a rising chime when it opens. Use the music note in the upper right to mute or resume both music and the chime. The app loads the gesture model after permission is granted. Camera frames and gesture data are processed on your device and are never saved or uploaded.
 
 | Gesture | Action |
 | --- | --- |

@@ -21,7 +21,7 @@ import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
 import { createTree, measure } from './scene'
 import { album, loadAlbum, addPhoto, updateNote, removePhotos, type Photo } from './album'
-import { playMusic, playTreeChime, stopMusic } from './music'
+import { playMusic, playOpeningChime, stopMusic } from './music'
 
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!
@@ -398,7 +398,7 @@ function hint() {
 }
 function setExpanded(open: boolean) {
   if (world.inert || open === expanded) return
-  if (playing) playTreeChime(open)
+  if (open && playing) playOpeningChime()
   fingerTurn.reset()
   albumGestures.reset()
   if (open) tutorialAction = undefined

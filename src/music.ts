@@ -14,17 +14,17 @@ function bell(key: number, length: number, gain: number, start = audio.currentTi
   tone.stop(start + length)
 }
 
-export function playTreeChime(open: boolean) {
+export function playOpeningChime() {
   const now = audio.currentTime
-  // Fade the previous phrase if the tree reverses direction mid-animation.
+  // Avoid overlapping notes if the album is reopened immediately.
   chime?.gain.setTargetAtTime(0, now, 0.018)
   chime = audio.createGain()
   chime.connect(audio.destination)
-  const notes = open ? [79, 84, 88, 91, 96] : [91, 88, 84, 79, 72]
-  const offsets = open ? [0, 0.08, 0.19, 0.34, 0.54] : [0, 0.12, 0.22, 0.3, 0.37]
+  const notes = [79, 84, 88, 91, 96]
+  const offsets = [0, 0.08, 0.19, 0.34, 0.54]
   for (const [i, key] of notes.entries()) {
     const start = now + offsets[i]
-    bell(key, open ? 0.85 : 0.7, 0.032 - i * 0.003, start, chime)
+    bell(key, 0.85, 0.032 - i * 0.003, start, chime)
     bell(key + 12, 0.32, 0.005, start, chime)
   }
 }
