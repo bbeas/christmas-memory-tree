@@ -584,9 +584,12 @@ function canvasCloud(canvas: HTMLCanvasElement) {
 
 const verticalRay = 41
 
-// Cache the grain pattern so small stars stay crisp and never re-randomize in motion.
-function fourPointStar() {
+// A hanging star has a shorter pair of rays in depth, like the crossed
+// sprays of the topper. Album stars keep their original flat projection.
+function fourPointStar(yaw?: number) {
   const random = randomGenerator()
+  const thickness = randomGenerator()
+  const cos = Math.cos(yaw ?? 0), sin = Math.sin(yaw ?? 0)
   const sprite = document.createElement('canvas')
   sprite.width = sprite.height = 96
   const ctx = sprite.getContext('2d')!
@@ -597,17 +600,25 @@ function fourPointStar() {
   haze.addColorStop(1, '#ffcb7500')
   ctx.fillStyle = haze
   ctx.fillRect(-48, -48, 96, 96)
-  for (let ray = 0; ray < 4; ray++) {
-    ctx.rotate(tau / 4)
-    for (let i = 0; i < 166; i++) {
+  for (let ray = 0; ray < (yaw === undefined ? 4 : 6); ray++) {
+    const depthRay = ray >= 4
+    const angle = (ray + 1) * tau / 4
+    const dx = Math.sin(angle), dy = -Math.cos(angle)
+    for (let i = 0; i < (depthRay ? 108 : 166); i++) {
       const { t, across, tone } = rayGrain(random)
       const scatter = random() ** 6 * 13
-      const x = across * 2040 + (random() - 0.5) * scatter
-      const y = -t * (ray % 2 ? verticalRay : 35) + (random() - 0.5) * scatter
+      const lateral = across * 2040 + (random() - 0.5) * scatter
+      const along = t * (depthRay ? 21 : ray % 2 ? verticalRay : 35) - (random() - 0.5) * scatter
+      // Taper in both planes so even edge-on rays have a full base and a pinned tip.
+      const spread = yaw === undefined ? 0 : (thickness() - 0.5) * 18 * (1 - t) ** 2
+      const x = depthRay ? spread : dx * along - dy * lateral
+      const y = depthRay ? lateral : dy * along + dx * lateral
+      const z = depthRay ? (ray === 4 ? along : -along) : spread
+      const depth = z * cos - x * sin
       ctx.fillStyle = inks[tone]
-      ctx.globalAlpha = 0.45 + random() * 0.55
+      ctx.globalAlpha = (0.45 + random() * 0.55) * (1 + Math.min(0, depth) * 0.018)
       ctx.beginPath()
-      ctx.arc(x, y, 0.8 + random() * 1.55, 0, tau)
+      ctx.arc(x * cos + z * sin, y + depth * 0.083, 0.8 + random() * 1.55, 0, tau)
       ctx.fill()
     }
   }
@@ -616,6 +627,12 @@ function fourPointStar() {
 
 function createStarlight(ctx: CanvasRenderingContext2D) {
   const sprite = fourPointStar()
+  // Share a bounded set of views across all photos. Swinging reuses the same view.
+  const views = new Array<HTMLCanvasElement>(96)
+  function hangingStar(yaw: number) {
+    const index = Math.round((yaw / tau + 1) * views.length) % views.length
+    return views[index] ??= fourPointStar(index * tau / views.length)
+  }
   const swingingStars = new Set([0, 1, 2, 3, 4, 7])
   const random = randomGenerator()
   // A shell with fixed positions, independent of photo count and selection.
@@ -631,25 +648,29 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
     }
   })
   const v = new Vector3()
-  function stamp(x: number, y: number, size: number, tilt: number, opacity: number, swing = 0) {
+  function stamp(
+    image: HTMLCanvasElement, x: number, y: number, size: number,
+    tilt: number, opacity: number, swing = 0,
+  ) {
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(tilt)
     if (swing) {
       // Pivot at the tip of the upper ray in the tilted sprite's local frame.
-      const pivot = size * verticalRay / sprite.height
+      const pivot = size * verticalRay / image.height
       ctx.translate(0, -pivot)
       ctx.rotate(swing)
       ctx.translate(0, pivot)
     }
     ctx.globalAlpha = opacity
-    ctx.drawImage(sprite, -size / 2, -size / 2, size, size)
+    ctx.drawImage(image, -size / 2, -size / 2, size, size)
     ctx.restore()
   }
   return (view: Layout, lights: Vector3[], p: number, ignition: number, time: number) => {
     const { w, h, height, galaxy } = view
     const scale = Math.max(0.7, Math.min(1.5, height / 620))
     if (p < 0.17) {
+      const width = Math.min(height, w * 1.07)
       const size = scale * Math.max(23, Math.min(37, 190 / Math.sqrt(lights.length)))
       const fade = Math.max(0, 1 - p * 6)
       const lit = 0.04 + 0.96 * Math.min(1, Math.max(0, (ignition - 0.28) / 0.48))
@@ -658,7 +679,10 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
         const swing = time !== 0 && swingingStars.has(i)
           ? 0.1 * ignition * fade * Math.sin(time * (1.85 + i * 0.07) + i * 1.7)
           : 0
-        stamp(x, y, size * (0.92 + 0.09 * depth) * fade, 0.22 * Math.sin(i * 8), lit * depth * fade, swing)
+        // Face outward along the rotated branch, before applying the pendulum.
+        const yaw = Math.atan2((x - w * 0.5) / width, z)
+        const diameter = size * (0.92 + 0.09 * depth) * fade
+        stamp(hangingStar(yaw), x, y, diameter, 0.22 * Math.sin(i * 8), lit * depth * fade, swing)
       })
     }
     if (p <= 0.24) return
@@ -670,7 +694,7 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
       const x = w / 2 + v.x * w * 0.54 * perspective * p
       const y = galaxy.center + v.y * h * 0.61 * perspective * p
       const size = star.size * scale * (0.55 + depth * 0.64) * emerge
-      stamp(x, y, size, star.tilt, (0.36 + 0.6 * depth) * emerge)
+      stamp(sprite, x, y, size, star.tilt, (0.36 + 0.6 * depth) * emerge)
     }
   }
 }
