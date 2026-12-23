@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -24,7 +24,7 @@
       <button id="ignite" hidden><span data-text="light"></span><span data-text="tap"></span></button>
       <span id="tutorial-step" hidden></span>
     </div>
-    <button id="manual" data-text="manual">不用摄像头，直接点亮</button>
+    <button id="manual" data-text="manual">Light the tree without a camera</button>
     <div class="greeting">
       <h1 lang="en">
         <span>Merry</span> Christmas
@@ -49,14 +49,14 @@
       <div class="dedication">
         <span class="recipient" data-text="recipient"></span>
         <p><span data-text="greeting"></span><span data-text="greetingEnd"></span></p>
-        <span class="signature" lang="en" data-text="signature"></span>
+        <span class="signature" data-text="signature"></span>
       </div>
     </div>
     <header>
       <nav>
         <div id="gestures" class="start">
           <button id="camera" class="circle" aria-describedby="privacy" aria-pressed="false">
-            <i data-lucide="hand" aria-hidden="true"></i><span data-text="enable">开启手势</span>
+            <i data-lucide="hand" aria-hidden="true"></i><span data-text="enable">Enable gestures</span>
           </button>
           <p id="privacy"><span data-text="cameraInfo"></span> <span data-text="privacy"></span></p>
         </div>
@@ -67,9 +67,12 @@
             <ellipse cx="17.4" cy="16" rx="3.6" ry="2.9" transform="rotate(-18 17.4 16)" />
           </svg>
         </button>
-        <button id="theme" class="circle" title=""><i data-lucide="palette"></i></button>
-        <button id="language" class="circle" data-text="language" data-label="switchLanguage" title="">EN</button>
+        <button id="theme" class="circle" title="" hidden><i data-lucide="palette"></i></button>
+        <button id="language" class="circle" data-text="language" data-label="switchLanguage" title="">中</button>
         <button id="help" class="circle" data-label="help" title=""><i data-lucide="circle-help"></i></button>
+        <button id="manage" class="circle" data-label="manage" aria-haspopup="dialog" disabled>
+          <i data-lucide="images" aria-hidden="true"></i>
+        </button>
       </nav>
     </header>
     <div id="pages" hidden>
@@ -85,9 +88,6 @@
       </div>
       <div class="hint"><i data-lucide="mouse"></i><span id="guide"></span></div>
     </footer>
-    <button id="manage" data-label="manage" aria-haspopup="dialog" disabled>
-      <i data-lucide="images"></i><span data-text="manage">管理照片</span>
-    </button>
 
     <div id="message" role="status" hidden></div>
     <dialog id="manager" class="panel" aria-labelledby="manager-title">

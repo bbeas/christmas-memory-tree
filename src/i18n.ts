@@ -1,6 +1,6 @@
 const copy = {
   recipient: ['亲爱的你', 'To You'],
-  signature: ['Beibei', 'From Beibei'],
+  signature: ['—— 北北', 'From Beibei'],
   greeting: ['愿你圣诞有光，', 'Here’s to cozy nights '],
   greetingEnd: ['岁末有暖，来年有盼。', 'and bright days ahead.'],
   language: ['EN', '中'],
@@ -72,8 +72,8 @@ const copy = {
   ],
   myPhotos: ['我的照片', 'Your photos'],
   storage: [
-    '在右下角的「管理照片」中添加照片，或选中照片后删除。打开单张照片可以写留言。照片和留言只保存在当前浏览器。',
-    'Use Manage photos in the lower right to add photos or select photos to delete. Open a photo to write a note. Photos and notes stay in this browser.',
+    '在右上角的「管理照片」中添加照片，或选中照片后删除。打开单张照片可以写留言。照片和留言只保存在当前浏览器。',
+    'Use Manage photos in the upper right to add photos or select photos to delete. Open a photo to write a note. Photos and notes stay in this browser.',
   ],
   audioError: ['当前浏览器无法播放音乐', 'This browser could not play music.'],
   addError: ['{n} 张未能添加，请检查图片格式和存储空间', 'Failed to add {n} image(s). Check the format and available storage.'],
@@ -90,9 +90,9 @@ const copy = {
 
 export type TextKey = keyof typeof copy
 const storageKey = 'luminous-memories.language'
-let english = false
+let english = true
 try {
-  english = localStorage.getItem(storageKey) === 'en'
+  english = localStorage.getItem(storageKey) !== 'zh-CN'
 } catch {
   // The switch also works when local storage is unavailable.
 }

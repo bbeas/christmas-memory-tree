@@ -4,7 +4,7 @@
 
 Luminous Memories is an interactive Christmas photo album. Light up a tree made of golden particles, rotate it, then select a light to scatter the particles into a starry sky. Your photos appear as instant prints scattered among clusters of stars. Bring a photo to the front to open it and add a handwritten-style note.
 
-The app runs entirely in the browser on desktop and mobile. It uses TypeScript, Three.js, MediaPipe, and Vite. You can try it with nine sample photos and no camera, account, or backend.
+The app runs entirely in the browser on desktop and mobile. It uses TypeScript, Three.js, MediaPipe, and Vite. You can try it without a camera, account, or backend.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ Open the **Local** URL printed by Vite. The default is [http://localhost:5173](h
 
 ## Explore the album
 
-The interface is in Chinese. The labels below match the buttons in the app.
+The interface defaults to English. Choose **中** in the upper right to switch to Chinese or **EN** to switch back. The browser remembers your choice.
 
 1. **Light the tree.** Choose **开启手势** (Enable gestures), then raise one index finger and tap toward the camera. Move your finger sideways to rotate the tree and open your palm to reveal the album. To skip camera access, choose **不用摄像头，直接点亮** (Light without a camera) and drag to rotate. The lights stay on until you reload the page.
 2. **Open the album.** Select a glowing light or choose **展开相册** (Open album).
@@ -28,7 +28,7 @@ The interface is in Chinese. The labels below match the buttons in the app.
 
 ### Manage your photos
 
-Choose **管理照片** (Manage photos) in the lower right, then **添加照片** (Add photos) to import one or more images. On small screens, look for the stacked photos icon. Your first import hides the samples.
+Choose the stacked photos icon in the upper right to open **管理照片** (Manage photos), then **添加照片** (Add photos) to import one or more images. Your first import hides the samples.
 
 You can import HEIC and HEIF photos alongside JPEGs. If the browser cannot open them directly, the app loads [heic-to](https://github.com/hoppergee/heic-to) on demand and converts them locally. Your original files stay unchanged.
 
@@ -38,7 +38,7 @@ Open an imported photo and choose **写留言** (Write a note) to add an optiona
 
 ### Optional hand gestures
 
-Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or open the site on the same device via `localhost` or `127.0.0.1`. Music starts when you select **开启手势**. Use the music note in the upper right to mute or resume it. The app loads the gesture model after permission is granted. Camera frames and gesture data are processed on your device and are never saved or uploaded.
+Choose **开启手势** (Enable gestures) and allow camera access. Use HTTPS or open the site on the same device via `localhost` or `127.0.0.1`. Music starts when you select **开启手势**. The tree plays a rising chime when it opens and a falling chime when it closes. Use the music note in the upper right to mute or resume both music and chimes. The app loads the gesture model after permission is granted. Camera frames and gesture data are processed on your device and are never saved or uploaded.
 
 | Gesture | Action |
 | --- | --- |
@@ -67,15 +67,13 @@ The build checks TypeScript and writes the static site to `dist/`. Open the prev
 
 **Imported photos stay in your browser.** The app saves JPEG copies up to 2,048 pixels on the longest side and their notes in IndexedDB. They are specific to the browser profile and site origin, including the port. The development and preview servers usually use different ports, so each has its own album. Clearing site data deletes the local copies and notes.
 
-To share a custom album with visitors, replace `public/photos/1.jpg` through `public/photos/9.jpg` with your own JPEGs before building. These files become public when you deploy the site.
+To share a sample album with visitors, put JPEG, PNG, WebP, AVIF or GIF files directly in `public/photos/`. The app lists them in natural filename order at build time. Convert HEIC files to JPEG first. Everything in `public/` is published as-is, including any location metadata in your photos.
 
 ## Assets
 
-Use the palette button in the upper right to cycle through **墨夜流金** (Midnight Gilt, the default), **松绿星纹** (Pine & Stars), **暖光胶片** (Warm Film), and **雪夜木屋** (Snowy Cabin). The browser remembers your choice when local storage is available. Append `?bg=gilt`, `?bg=pattern`, `?bg=mist`, or `?bg=winter` to preview a theme.
+**墨夜流金** (Midnight Gilt) uses procedural paper grain, muted evergreen particles and champagne highlights on a charcoal background. To restore the other three themes and the palette switcher, remove the `hidden` attribute from the `#theme` button in `index.html`.
 
-Midnight Gilt uses procedural paper grain, muted evergreen particles and champagne highlights on a charcoal background.
-
-The project bundles the [MediaPipe Gesture Recognizer model](https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task) and synthesizes music with the Web Audio API. The background and sample photos were generated with ImageGen using the original prompts below.
+The project bundles the [MediaPipe Gesture Recognizer model](https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task) and synthesizes music with the Web Audio API. The backgrounds were generated with ImageGen using the original prompts below.
 
 <details>
 <summary>Winter background · public/midnight.jpg</summary>
@@ -105,12 +103,5 @@ Edit the FIRST image, the warm cocoa and apricot abstract film texture. Keep the
 **Final palette and texture**
 
 Create one wide landscape 16:9 full bleed wallpaper. Repaint the first bokeh texture in the hand-sprayed graphic style of the second reference. Take your entire COLOR palette from ONLY THE UPPER HALF of the second reference: warm vanilla and butter yellow, golden apricot, soft tangerine, melon peach, a touch of warm pink and vermilion coral. Omit the cool hues of the lower half entirely. Replace the brown monochrome of the first image with this varied sunny palette. Borrow the organic feathered overlapping color fields and the beautiful visible granular aerosol pigment of the whole second image. Fuse those expressive asymmetrical gradients with the many translucent overlapping circular photographic bokeh lights of the first image, dozens of them in small and medium sizes with varying softness, especially at the sides. Let big elongated pools of powdery warm ivory light wash into the yellow on the left and coral at upper right, amber peach and dusty orange towards the bottom. Keep a quieter midtone burnt apricot and terracotta area at the center with fewer light discs so a separately rendered tree will be readable there, without any obvious shape or frame. Rich analog 35mm film grain evenly covering the image. Visually airy, tactile and playful, like a vintage experimental art print. No recognizable subject, trees, leaves, flowers, sparkles, confetti or scenery. No dark red or brown. No lettering, no text, no typography, no watermark, no split screen, no layout, no line through the middle and no border.
-
-</details>
-
-<details>
-<summary>Nine sample photos · public/photos/</summary>
-
-Create a square photographic contact sheet texture atlas, exactly 3 by 3 square photographs in perfectly even rows and columns, completely flush edge to edge, zero spacing, zero borders, no frames, no text. Nine gorgeous happy evocative analog snapshots, a young couple and friends travelling to the Alps at Christmas. Rich saturated natural colors, realistic candid warm 35mm film photography, photorealistic and intimate. Each photo has one large clear centered subject and different colors. Top row: 1) back view of a couple cuddling shoulder to shoulder wearing cream and red sweaters overlooking a snowy mountain at peach sunset; 2) close up a happy golden retriever red scarf playing in the snow, 3) glowing cute Swiss chalet windows in snowy forest at blue hour. Middle row: 4) two beautiful adult East Asian female best friends laughing in knit hats red and ivory under Christmas market lights close-up, 5) cozy lit Christmas tree with red baubles and gifts by a fireplace, 6) turquoise alpine lake snowy mountain in bright light. Bottom row: 7) a happy snowman with carrot nose red knit beanie snowy forest, 8) close up pair of hands in wool gloves holding a red mug of hot cocoa with marshmallows, 9) an adorable smiling young adult Asian couple sharing a tender moment in profile in Paris at golden hour with the Eiffel Tower in background. No writing or gutters.
 
 </details>

@@ -21,10 +21,17 @@ import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
 import { createTree, measure } from './scene'
 import { album, loadAlbum, addPhoto, updateNote, removePhotos, type Photo } from './album'
-import { playMusic, stopMusic } from './music'
+import { playMusic, playTreeChime, stopMusic } from './music'
 
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!
+
+// A dialog can restore :focus-visible to its opener even after a tap.
+document.addEventListener('pointerdown', () => document.documentElement.classList.add('pointer-input'), true)
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab') document.documentElement.classList.remove('pointer-input')
+}, true)
+
 const world = $('#world')
 const greeting = $<HTMLDivElement>('.greeting')
 const themeButton = $('#theme')
@@ -32,6 +39,7 @@ const themeKey = 'luminous-memories.theme'
 const themes = Array.from(world.querySelectorAll<HTMLElement>('.paper[data-bg]'))
 
 function initialThemeIndex() {
+  if (themeButton.hidden) return themes.findIndex(theme => theme.dataset.bg === 'gilt')
   const id = new URLSearchParams(location.search).get('bg')
   const preview = themes.findIndex(theme => theme.dataset.bg === id)
   if (preview >= 0) return preview
@@ -52,7 +60,7 @@ function applyTheme() {
   $('meta[name="theme-color"]').setAttribute('content', themes[themeIndex].dataset.color!)
 }
 
-themeButton.onclick = () => {
+function switchTheme() {
   themeIndex = (themeIndex + 1) % themes.length
   applyTheme()
   const theme = themes[themeIndex].dataset.bg!
@@ -137,35 +145,44 @@ const iconSet = {
   TreePine,
 }
 createIcons({ icons: iconSet })
-const sky = document.createElement('div')
-sky.className = 'sky'
-world.prepend(sky)
-for (let i = 0; i < Math.min(104, innerWidth * 0.094); i++) {
-  const dot = document.createElement('i')
-  const size = 0.9 + Math.random() ** 3 * 3.1
-  dot.className = 'mote'
-  dot.style.cssText = `width:${size}px;height:${size}px;left:${Math.random() * 100}%;opacity:${Math.random() * 0.65 + 0.14};animation-duration:${23 + Math.random() * 33}s;animation-delay:-${Math.random() * 60}s`
-  sky.append(dot)
+if (themeButton.hidden) {
+  themes.forEach((theme, i) => { theme.hidden = i !== themeIndex })
+} else {
+  themeButton.onclick = switchTheme
+  createThemeEffects()
 }
 
-// The film background turns sideways in portrait, so its long axis is always local X.
-const film = $<HTMLDivElement>('.paper[data-bg="mist"]')
-const columns = Math.min(9, Math.ceil(Math.max(innerWidth, innerHeight) / 175))
-const rows = Math.min(6, Math.ceil(Math.min(innerWidth, innerHeight) / 155))
-for (let i = 0; i < columns * rows; i++) {
-  const bubble = document.createElement('i')
-  const x = (i % columns + 0.1 + Math.random() * 0.8) / columns
-  const y = (Math.floor(i / columns) + 0.1 + Math.random() * 0.8) / rows
-  const edge = Math.hypot(x - 0.5, y - 0.5)
-  bubble.className = 'bubble'
-  bubble.style.left = `${100 * x}%`
-  bubble.style.top = `${100 * y}%`
-  bubble.style.width = `clamp(22px, ${4 + 9 * Math.random()}vmin, 94px)`
-  bubble.style.opacity = String((0.06 + Math.random() * 0.11) * Math.min(1, edge * 2.5))
-  bubble.style.setProperty('--drift', `${Math.random() * 24 - 12}px`)
-  bubble.style.animationDuration = `${6 + Math.random() * 7}s`
-  bubble.style.animationDelay = `-${Math.random() * 13}s`
-  film.append(bubble)
+function createThemeEffects() {
+  const sky = document.createElement('div')
+  sky.className = 'sky'
+  world.prepend(sky)
+  for (let i = 0; i < Math.min(104, innerWidth * 0.094); i++) {
+    const dot = document.createElement('i')
+    const size = 0.9 + Math.random() ** 3 * 3.1
+    dot.className = 'mote'
+    dot.style.cssText = `width:${size}px;height:${size}px;left:${Math.random() * 100}%;opacity:${Math.random() * 0.65 + 0.14};animation-duration:${23 + Math.random() * 33}s;animation-delay:-${Math.random() * 60}s`
+    sky.append(dot)
+  }
+
+  // The film background turns sideways in portrait, so its long axis is always local X.
+  const film = $<HTMLDivElement>('.paper[data-bg="mist"]')
+  const columns = Math.min(9, Math.ceil(Math.max(innerWidth, innerHeight) / 175))
+  const rows = Math.min(6, Math.ceil(Math.min(innerWidth, innerHeight) / 155))
+  for (let i = 0; i < columns * rows; i++) {
+    const bubble = document.createElement('i')
+    const x = (i % columns + 0.1 + Math.random() * 0.8) / columns
+    const y = (Math.floor(i / columns) + 0.1 + Math.random() * 0.8) / rows
+    const edge = Math.hypot(x - 0.5, y - 0.5)
+    bubble.className = 'bubble'
+    bubble.style.left = `${100 * x}%`
+    bubble.style.top = `${100 * y}%`
+    bubble.style.width = `clamp(22px, ${4 + 9 * Math.random()}vmin, 94px)`
+    bubble.style.opacity = String((0.06 + Math.random() * 0.11) * Math.min(1, edge * 2.5))
+    bubble.style.setProperty('--drift', `${Math.random() * 24 - 12}px`)
+    bubble.style.animationDuration = `${6 + Math.random() * 7}s`
+    bubble.style.animationDelay = `-${Math.random() * 13}s`
+    film.append(bubble)
+  }
 }
 
 function resize() {
@@ -380,7 +397,8 @@ function hint() {
   $('.hint svg').style.display = expanded || cameraActive ? 'none' : ''
 }
 function setExpanded(open: boolean) {
-  if (world.inert) return
+  if (world.inert || open === expanded) return
+  if (playing) playTreeChime(open)
   fingerTurn.reset()
   albumGestures.reset()
   if (open) tutorialAction = undefined
@@ -530,7 +548,7 @@ function renderLibrary() {
   selected.clear()
   managerStatus.hidden = true
   const photos = album().filter(photo => photo.blob)
-  $('#samples').hidden = photos.length > 0
+  $('#samples').hidden = photos.length > 0 || album().length === 0
   library.hidden = removeSelected.hidden = !photos.length
   library.replaceChildren(...photos.map((photo, i) => {
     const tile = document.createElement('button')
@@ -633,7 +651,7 @@ $('#delete').onclick = async () => {
   try {
     await removePhotos(pendingRemoval)
     confirmDelete.close()
-    index = Math.min(index, album().length - 1)
+    index = Math.max(0, Math.min(index, album().length - 1))
     if (viewer.open) viewer.close()
     if (manager.open) renderLibrary()
     refresh()

@@ -3,11 +3,16 @@ import { entries, set, delMany } from 'idb-keyval'
 export type Photo = { id: string; url: string; note: string; blob?: Blob; preview?: string }
 type Record = { note: string; blob: Blob; preview?: string }
 
-const examples = [1, 3, 2, 6, 4, 5, 7, 9, 8].map((n) => ({
-  id: 'demo-' + n,
-  url: import.meta.env.BASE_URL + 'photos/' + n + '.jpg',
-  note: '',
-}))
+// Vite copies public files verbatim. Collect only their names, without bundling a second copy.
+const examples = Object.keys(import.meta.glob('/public/photos/*'))
+  .filter(path => /\.(jpe?g|png|webp|avif|gif)$/i.test(path))
+  .map(path => path.slice('/public/photos/'.length))
+  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  .map(name => ({
+    id: 'demo-' + name,
+    url: import.meta.env.BASE_URL + 'photos/' + encodeURIComponent(name),
+    note: '',
+  }))
 const personal: Photo[] = []
 export function album(): Photo[] {
   return personal.length ? personal : examples
