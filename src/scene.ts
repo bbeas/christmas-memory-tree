@@ -373,6 +373,9 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
   const uniforms = {
     centers: { value: new Float32Array(clusterCount * 2) },
     screenSize: { value: [0, 0] },
+    treeTop: { value: 0 },
+    treeHeight: { value: 1 },
+    breeze: { value: 0 },
     pixel: { value: 1 },
     time: { value: 0 },
     progress: { value: 0 },
@@ -387,6 +390,7 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
     uniforms,
     vertexShader: `
       uniform vec2 screenSize;
+      uniform float treeTop, treeHeight, breeze;
       uniform float pixel, time, progress;
       uniform bool gilt;
       uniform vec3 inks[${inks.length}];
@@ -402,6 +406,15 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
         float depth=style.z;
         float beat=sin(time*(.68+depth)+phase);
         vec2 shift=vec2(sin(time*.21+phase),cos(time*.17+phase))*progress*(2.+depth*12.);
+        // Nearby needles sway together. Keep the trunk still and let the tips lift.
+        if (breeze > 0.) {
+          vec2 branch=(projected.xy-vec2(screenSize.x*.5,treeTop))/treeHeight;
+          float crown=1.-smoothstep(.03,.9,branch.y);
+          float tip=smoothstep(.02,.38,abs(branch.x));
+          float lean=sin(time*1.26-branch.y*3.)+.28*sin(time*2.09);
+          float ripple=sin(time*1.73+branch.y*16.-branch.x*5.);
+          shift+=breeze*vec2(crown*lean+.48*tip*ripple,tip*(.8*ripple+.24*lean));
+        }
         // The moving dust uses the same interpolation as the CPU projection.
         if (style.w >= 0. && progress > 0.) {
           vec2 c=centers[int(style.w)]*screenSize;
@@ -453,13 +466,15 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
       geometry.setAttribute('style', new BufferAttribute(style, 4))
       geometry.setDrawRange(0, grains.length)
     },
-    resize({ w, h }: Layout, scale: number) {
+    resize({ w, h, top, height }: Layout, scale: number) {
       uniforms.screenSize.value = [w, h]
+      uniforms.treeTop.value = top
+      uniforms.treeHeight.value = height
       uniforms.pixel.value = scale
       renderer.setPixelRatio(scale)
       renderer.setSize(w, h, false)
     },
-    draw(time: number, p: number, changed: boolean, view: Layout) {
+    draw(time: number, p: number, changed: boolean, view: Layout, ignition: number) {
       view.galaxy.stars.forEach(({ x, y }, i) => {
         uniforms.centers.value[i * 2] = x
         uniforms.centers.value[i * 2 + 1] = y
@@ -467,6 +482,9 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
       if (changed) geometry.getAttribute('projected').needsUpdate = true
       uniforms.time.value = time
       uniforms.progress.value = p
+      uniforms.breeze.value = uniforms.gilt.value && time !== 0
+        ? view.height * 0.0055 * ignition * Math.max(0, 1 - p * 4) ** 2
+        : 0
       renderer.render(scene, camera)
     },
   }
@@ -651,7 +669,7 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
       if (p === 0 || (!gilt && p < 0.54)) projectLights(angle)
       else if (p === 1 || !gilt) projected.length = 0
     }
-    if (changed || moved || time !== 0) renderer.draw(time, p, changed, view)
+    if (changed || moved || time !== 0) renderer.draw(time, p, changed, view, ignition)
     if (gilt && (changed || moved)) {
       if (gl) overlay.clearRect(0, 0, view.w, view.h)
       drawStarlight ??= createStarlight(overlay)
