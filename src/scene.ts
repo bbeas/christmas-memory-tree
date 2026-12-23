@@ -473,7 +473,9 @@ function gpuCloud(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
         tint=mix(tint,vec3(1.,.98,.89),smoothstep(.76,1.,style.x));
         if (gilt) {
           tint=inks[int(style.x)];
-          tint=mix(tint,vec3(.94,.82,.63),progress*.68);
+          // Isolated needles lose the brightness of overlapping grains. Lift
+          // their original hues without giving the whole galaxy a gold wash.
+          if (style.x < 3.) tint*=1.+progress*(.65+.35*depth);
         }
         light=vec4(tint,energy*min(1.,projected.z*pixel*1.7));
         halo=glow;
@@ -626,6 +628,38 @@ function fourPointStar(yaw?: number) {
   return sprite
 }
 
+// Stipple the matte surface with diffuse shading and a few brass flecks.
+function paintBauble(pigments: string[], random: () => number) {
+  const image = document.createElement('canvas')
+  image.width = image.height = 80
+  const ctx = image.getContext('2d')!
+  ctx.translate(40, 40)
+  ctx.strokeStyle = inks[3]
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.arc(0, -34, 3.7, 0, tau)
+  ctx.stroke()
+  ctx.fillStyle = inks[3]
+  ctx.fillRect(-6, -33, 12, 7)
+  ctx.fillStyle = inks[4]
+  ctx.fillRect(-4, -32, 3, 5)
+
+  for (let i = 0; i < 1450; i++) {
+    const angle = random() * tau
+    const r = Math.sqrt(random())
+    const x = r * Math.cos(angle), y = r * Math.sin(angle)
+    const z = Math.sqrt(1 - r * r)
+    const light = 0.58 * z - 0.24 * x - 0.29 * y + (random() - 0.5) * 0.87
+    const pigment = light < 0.14 ? 0 : light < 0.74 ? 1 : 2
+    ctx.fillStyle = random() < 0.009 ? inks[3] : pigments[pigment]
+    ctx.globalAlpha = 0.38 + random() * 0.59
+    ctx.beginPath()
+    ctx.arc(x * 28, y * 28, 0.7 + random() ** 2 * 2.2, 0, tau)
+    ctx.fill()
+  }
+  return image
+}
+
 function createStarlight(ctx: CanvasRenderingContext2D) {
   const sprite = fourPointStar()
   // Share a bounded set of views across all photos. Swinging reuses the same view.
@@ -648,6 +682,24 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
       tilt: random() * 0.9 - 0.45,
     }
   })
+  const gold = paintBauble(['#926531', '#c49651', '#e0b975'], random)
+  const red = paintBauble(['#842725', '#b4392d', '#d6533c'], random)
+  const palette = [gold, red, red, red, gold, red, gold]
+  const sizes = [29, 32, 21, 27, 36]
+  const baubleCount = 28
+  const baubles = Array.from({ length: baubleCount }, (_, i) => {
+    const y = 0.173 + 0.72 * ((i + 0.4) / baubleCount) ** 0.8
+    const latitude = 2 * (i + 0.15 + random() * 0.7) / baubleCount - 1
+    const sky = polar(i * goldenAngle + random() * 0.65, Math.sqrt(1 - latitude ** 2), latitude)
+    return {
+      angle: i * goldenAngle + 3.4,
+      y,
+      radius: 0.016 + 0.35 * y,
+      size: sizes[i % sizes.length] + 4 * y,
+      image: palette[i % palette.length],
+      sky: sky.multiplyScalar(0.65 + random() * 0.34),
+    }
+  })
   const v = new Vector3()
   function stamp(
     image: HTMLCanvasElement, x: number, y: number, size: number,
@@ -667,14 +719,41 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
     ctx.drawImage(image, -size / 2, -size / 2, size, size)
     ctx.restore()
   }
-  return (view: Layout, lights: Vector3[], p: number, ignition: number, time: number) => {
+  return (view: Layout, lights: Vector3[], p: number, ignition: number, time: number, turn: number) => {
     const { w, h, height, galaxy } = view
     const scale = Math.max(0.7, Math.min(1.5, height / 620))
+    const width = Math.min(height, w * 1.07)
+    const size = scale * Math.max(23, Math.min(37, 190 / Math.sqrt(lights.length)))
+    const lit = 0.04 + 0.96 * Math.min(1, Math.max(0, (ignition - 0.28) / 0.48))
+    for (const ball of baubles) {
+      const angle = ball.angle + turn
+      const front = Math.cos(angle)
+      const x = w * 0.5 + Math.sin(angle) * ball.radius * width
+      const y = view.top + height * (ball.y + front * ball.radius * 0.083)
+      const diameter = ball.size * scale * (0.87 + 0.13 * front)
+      // Only the tree occludes ornaments. Even the back ones have a place in the sky.
+      let visibility = Math.min(1, front * 3)
+      if (p < 1 && visibility > 0) {
+        const clearance = 0.39 * (diameter + size)
+        for (const star of lights) {
+          const gap = Math.hypot(x - star.x, y - star.y) / clearance
+          visibility = Math.min(visibility, (gap - 0.62) / 0.46)
+        }
+      }
+      if (p === 0 && visibility <= 0) continue
+      v.copy(ball.sky).applyQuaternion(galaxy.rotation)
+      const perspective = 1.74 / (2 - v.z)
+      const depth = (1 + v.z) / 2
+      const dx = w / 2 + v.x * w * 0.48 * perspective - x
+      const dy = galaxy.center + v.y * galaxy.center * 0.96 * perspective - y
+      const arc = p * (1 - p) * 0.52
+      const skySize = ball.size * scale * (0.37 + 0.54 * depth)
+      const opacity = Math.max(0, visibility) * (1 - p) + (0.45 + 0.53 * depth) * p
+      stamp(ball.image, x + dx * p - dy * arc, y + dy * p + dx * arc,
+        diameter * (1 - p) + skySize * p, 0, lit * opacity)
+    }
     if (p < 0.17) {
-      const width = Math.min(height, w * 1.07)
-      const size = scale * Math.max(23, Math.min(37, 190 / Math.sqrt(lights.length)))
       const fade = Math.max(0, 1 - p * 6)
-      const lit = 0.04 + 0.96 * Math.min(1, Math.max(0, (ignition - 0.28) / 0.48))
       lights.forEach(({ x, y, z }, i) => {
         const depth = Math.min(1, 0.91 + z * 0.84)
         const swing = time !== 0 && swingingStars.has(i)
@@ -756,7 +835,7 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
       lastSwingFrame = swingFrame
       overlay.clearRect(0, 0, view.w, view.h)
       drawStarlight ??= createStarlight(overlay)
-      drawStarlight(view, projected, p, ignition, time)
+      drawStarlight(view, projected, p, ignition, time, angle)
     }
   }
   function projectLights(angle: number) {
