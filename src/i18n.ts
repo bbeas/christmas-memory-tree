@@ -1,4 +1,8 @@
 const copy = {
+  recipient: ['亲爱的你', 'To You'],
+  signature: ['Beibei', 'From Beibei'],
+  greeting: ['愿你圣诞有光，', 'Here’s to cozy nights '],
+  greetingEnd: ['岁末有暖，来年有盼。', 'and bright days ahead.'],
   language: ['EN', '中'],
   switchLanguage: ['Switch to English', '切换到中文'],
   enable: ['开启手势', 'Enable gestures'],

@@ -26,6 +26,7 @@ import { playMusic, stopMusic } from './music'
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const world = $('#world')
+const greeting = $<HTMLDivElement>('.greeting')
 const themeButton = $('#theme')
 const themeKey = 'luminous-memories.theme'
 const themes = Array.from(world.querySelectorAll<HTMLElement>('.paper[data-bg]'))
@@ -264,6 +265,7 @@ function animate(now: number) {
   }
   if (world.inert && ignitionStart !== undefined) {
     ignition = reduced ? 1 : Math.max(0, Math.min(1, (now - ignitionStart) / 1250))
+    greeting.style.setProperty('--light', String(0.12 + 0.88 * ignition * ignition * (3 - 2 * ignition)))
     if (ignition === 1) finishLighting()
   }
   turn += fingerTurn.advance(dt, reduced)

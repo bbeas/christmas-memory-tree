@@ -1,4 +1,6 @@
 @import '@fontsource/caveat/latin-500.css';
+@import '@fontsource/pinyon-script/latin-400.css';
+@import '@fontsource/cormorant-garamond/latin-400.css';
 
 :root {
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
@@ -394,17 +396,130 @@ header {
   right: 3.3%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   pointer-events: none;
 }
-h1 {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  font: 500 clamp(32px, 2.9vw, 50px) / 1 var(--script);
-  letter-spacing: -0.025em;
+.greeting {
+  --pen: 'Pinyon Script', cursive;
+  --ink: #f4d19e;
+  position: absolute;
+  inset: 0;
+  color: #fff1d6;
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  transition: opacity 0.55s ease 0.42s;
+}
+#world[inert] ~ .greeting {
+  opacity: var(--light, 0.12);
+  transition: none;
+}
+#world:has(.paper[data-bg='mist'].active) ~ .greeting {
+  --ink: #4a1717;
+  color: #381419;
+}
+#world.expanded ~ .greeting {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.24s, visibility 0s 0.24s;
+}
+.greeting h1,
+.dedication {
+  position: absolute;
+  transform: translate(-50%, -50%);
   white-space: nowrap;
-  color: #fff9ec;
+}
+.greeting h1 {
+  left: 19%;
+  top: 32%;
+  margin: 0;
+  font: 400 min(3.1vw, 6.5dvh) / 1 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: 0.16em;
+  padding-left: 0.16em;
+  text-transform: uppercase;
+}
+.greeting h1 span {
+  position: relative;
+  display: block;
+  margin: 0 0 0.17em -0.11em;
+  font: 400 2.55em / 0.98 var(--pen);
+  letter-spacing: 0;
+  text-transform: none;
+  transform: rotate(-7deg);
+  color: var(--ink);
+}
+.glints {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  color: var(--ink);
+}
+.glints use {
+  opacity: 0.72;
+}
+.glints use:nth-of-type(2) { animation-delay: -2.1s; }
+.glints use:nth-of-type(3) { animation-delay: -3.7s; }
+.glints use:nth-of-type(4) { animation-delay: -1.2s; }
+.glints use:nth-of-type(5) { animation-delay: -2.8s; }
+.glints use:nth-of-type(6) { animation-delay: -0.6s; }
+@media (prefers-reduced-motion: no-preference) {
+  #world:not([inert], .expanded) ~ .greeting .glints use {
+    animation-name: glimmer;
+    animation-duration: 4.3s;
+    animation-iteration-count: infinite;
+  }
+}
+@keyframes glimmer {
+  0%, 100% { opacity: 0.68; }
+  22% { opacity: 1; }
+  55%, 70% { opacity: 0.08; }
+}
+.dedication {
+  left: 83%;
+  top: 63%;
+  font: 400 clamp(12px, min(1.42vw, 3.5dvh), 28px) / 2 'Songti SC', STSong, SimSun, serif;
+  letter-spacing: 0.13em;
+}
+html:lang(zh) .signature,
+html:lang(en) .dedication {
+  font: 400 clamp(12px, min(1.65vw, 4dvh), 32px) / 1.45 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: 0.02em;
+}
+html:lang(en) .dedication {
+  white-space: normal;
+  width: max-content;
+  max-width: 30vw;
+}
+html:lang(en) .recipient {
+  text-align: left;
+}
+html:lang(en) .signature {
+  margin-inline: auto 0;
+}
+.recipient {
+  display: block;
+  margin-bottom: 0.58em;
+  color: var(--ink);
+}
+html:lang(zh) .recipient {
+  font-size: 1.12em;
+  line-height: 1.4;
+}
+.signature {
+  display: block;
+  width: fit-content;
+  margin: 0.5em auto 0;
+  color: var(--ink);
+}
+.dedication p {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+.dedication p span {
+  display: block;
 }
 nav,
 .actions,
@@ -834,9 +949,6 @@ figcaption {
     width: 18px;
     height: 18px;
   }
-  h1 {
-    font-size: clamp(19px, 6.25vw, 34px);
-  }
   .actions {
     gap: 10px;
   }
@@ -907,17 +1019,74 @@ figcaption {
     bottom: 1%;
   }
 }
-@media (max-width: 500px) {
-  header {
-    gap: 12px;
+@media (aspect-ratio > 6/5) {
+  #privacy,
+  html:lang(en) #tutorial {
+    width: min(43vw, 520px);
   }
-  h1 {
-    font-size: 5.45vw;
-    line-height: 0.94;
+}
+@media (max-aspect-ratio: 6/5) {
+  .greeting {
+    top: max(76px, calc(env(safe-area-inset-top) + 48px));
+  }
+  .greeting h1,
+  .dedication,
+  html:lang(en) .dedication {
+    position: static;
+    transform: none;
+  }
+  .greeting h1 {
+    padding: 0;
+    font: 400 min(12vw, 7dvh, 82px) / 1.2 var(--pen);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .greeting h1 span {
+    display: inline;
+    margin: 0;
+    font: inherit;
+  }
+  .greeting h1 {
+    position: relative;
+    inset: auto;
+    width: fit-content;
+    margin-inline: auto;
+  }
+  .recipient {
+    margin: 0.42em 0 0;
+  }
+  html:lang(zh) .recipient {
+    font-size: 1em;
+  }
+  .signature {
+    margin: 0.25em 14% 0 auto;
+  }
+  .dedication {
+    font-size: max(12px, min(3.35vw, 1.9dvh));
+    letter-spacing: 0.11em;
+  }
+  html:lang(en) .dedication {
+    max-width: 94vw;
+    margin: auto;
     white-space: normal;
+    text-wrap: balance;
   }
-  nav {
-    flex: none;
+  html:lang(zh) .signature,
+  html:lang(en) .dedication {
+    font-size: max(14px, min(4vw, 2.3dvh));
+    line-height: 1.25;
+  }
+  .dedication p {
+    margin: 0.15em 0 0;
+  }
+  .dedication p span {
+    display: inline;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  #privacy {
+    font-size: 11px;
+    line-height: 1.42;
   }
 }
 @media (max-width: 420px) {
@@ -957,6 +1126,10 @@ figcaption {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .greeting,
+  #world.expanded ~ .greeting {
+    transition: none;
+  }
   .mote {
     animation-play-state: paused;
   }

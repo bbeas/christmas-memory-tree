@@ -24,7 +24,8 @@ export function measure(): Layout {
   const w = innerWidth,
     h = innerHeight
   const base = h - Math.max(h * 0.16, h < 530 ? 82 : 125)
-  const top = Math.max(h * 0.132, w < 710 ? 111 : 53, base - w * 1.33)
+  const greeting = w <= h * 1.2 ? Math.min(278, 118 + h * 0.13) : 0
+  const top = Math.max(h * 0.132, w < 710 ? 111 : 53, base - w * 1.33, greeting)
   return { w, h, galaxy: galaxy(w, h), top, height: Math.max(96, base - top) }
 }
 
