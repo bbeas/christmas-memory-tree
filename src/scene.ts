@@ -96,6 +96,7 @@ type Grain = {
   phase: number
   star: boolean
   lamp: boolean
+  background?: boolean
   sway?: [strength: number, phase: number]
 }
 
@@ -111,7 +112,29 @@ function rayGrain(random: () => number) {
   return { t, across, tone: across > 0 ? 4 : 6 }
 }
 
-function gild(grains: Grain[]) {
+// Sample the whole viewport, thinning the scatter towards the edges.
+// A separate seed keeps the dust in place when photos are added or removed.
+function backgroundDust(density: number) {
+  const random = randomGenerator()
+  const dust: Grain[] = []
+  for (let i = 0; i < 6600 * density; i++) {
+    const x = random(), y = random()
+    const distanceSquared = (x - 0.5) ** 2 + (y - 0.5) ** 2
+    if (random() > Math.exp(-9 * distanceSquared)) continue
+    const point = new Vector3(x, y, random())
+    const glint = random() ** 6
+    dust.push({
+      background: true, source: point, sky: point, cluster: -1, arrival: 0,
+      star: false, lamp: false, phase: random() * tau,
+      radius: 0.45 + random() * 0.41 + glint * 1.05,
+      power: 0.21 + random() * 0.36 + glint * 0.22,
+      tone: glint > 0.75 ? 5 : random() < 0.6 ? 3 : 4,
+    })
+  }
+  return dust
+}
+
+function gild(grains: Grain[], density: number) {
   const random = randomGenerator()
   const pine: Grain[] = []
   const gold: Grain[] = []
@@ -165,7 +188,7 @@ function gild(grains: Grain[]) {
     }
     gold.push(g)
   }
-  return pine.concat(gold)
+  return backgroundDust(density).concat(pine, gold)
 }
 
 // Both endpoints belong to the same grain. All dimensions on the spruce use its height as a unit.
@@ -324,7 +347,7 @@ function makeCloud(photoCount: number, density: number, gilt: boolean) {
       mark.z *= 0.89
     } else add(mark, 4.15, 1, false, true)
   }
-  return { grains: gilt ? gild(grains) : grains, markers }
+  return { grains: gilt ? gild(grains, density) : grains, markers }
 }
 
 // Project only when the view, rotation or transition changes. Idle shimmer runs in the shader.
@@ -343,8 +366,17 @@ function project(
   const sin = Math.sin(angle),
     cos = Math.cos(angle)
   const spin = p * (1 - p)
+  const dustLight = (0.22 + 0.78 * ignition) * (1 - p) ** 2
   for (let i = 0; i < grains.length; i++) {
     const { source, sky, radius, power, phase, lamp, star } = grains[i]
+    const offset = i * 4
+    if (grains[i].background) {
+      data[offset] = source.x * w
+      data[offset + 1] = source.y * h
+      data[offset + 2] = radius * scale
+      data[offset + 3] = power * dustLight
+      continue
+    }
     const x = source.x * cos + source.z * sin
     const z = source.z * cos - source.x * sin
     const y = top + height * (source.y + z * 0.083)
@@ -369,7 +401,6 @@ function project(
       startLight *= dim + (1 - dim) * t + 2.6 * t * (1 - t)
     }
     const endLight = (0.127 + 0.57 * near ** 2) * (0.73 + 0.27 * Math.sin(phase))
-    const offset = i * 4
     data[offset] = w * 0.5 + lateral * (1 - t) + skyX * w * t - (skyY - 0.5) * h * drift
     data[offset + 1] = y * (1 - t) + skyY * h * t + skyX * w * drift
     data[offset + 2] = startSize * (1 - p) + endSize * p
