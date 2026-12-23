@@ -617,6 +617,21 @@ function cameraError() {
   stopCamera()
   message('gestureError')
 }
+
+async function requestCamera(signal: AbortSignal) {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'user', width: 640, height: 480 },
+    audio: false,
+  })
+  const release = () => stream.getTracks().forEach(track => track.stop())
+  if (signal.aborted) return release()
+  signal.addEventListener('abort', release, { once: true })
+  stream.getVideoTracks()[0].onended = () => {
+    if (!signal.aborted) stopCamera()
+  }
+  return stream
+}
+
 cameraButton.onclick = async () => {
   if (camera) return stopCamera()
   if (!navigator.mediaDevices?.getUserMedia)
@@ -627,26 +642,14 @@ cameraButton.onclick = async () => {
   // Keep playback inside the user gesture, before awaiting camera permission.
   if (playing === undefined) setMusic(true)
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: 640, height: 480 },
-      audio: false,
-    })
-    const release = () => stream.getTracks().forEach((track) => track.stop())
-    if (signal.aborted) return release()
-    signal.addEventListener('abort', release, { once: true })
-    stream.getVideoTracks()[0].onended = () => {
-      if (!signal.aborted) stopCamera()
-    }
-    const hands = await import('./hands')
-    // Keep model initialization off the fade's critical path.
-    await intro
-    if (signal.aborted) return
+    const [stream, hands] = await Promise.all([requestCamera(signal), import('./hands')])
+    if (!stream || signal.aborted) return
     await hands.start(
       stream,
       {
         album: albumGestures,
         mode: albumMode,
-        paused: () => gestureBlocked() || (world.inert && ignitionStart !== undefined),
+        paused: () => !cameraActive || gestureBlocked() || (world.inert && ignitionStart !== undefined),
         tracking: (detected) => cameraButton.classList.toggle('tracking', detected),
         point,
         setExpanded: toggleFromHand,
@@ -654,6 +657,7 @@ cameraButton.onclick = async () => {
       },
       signal,
     )
+    await intro
     if (signal.aborted) return
     cameraActive = true
     hint()
@@ -686,6 +690,13 @@ document.addEventListener('visibilitychange', resetInput)
 window.addEventListener('pagehide', stopCamera)
 hint()
 resize()
+// Skip speculative downloads on metered connections with data saving enabled.
+const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+if (navigator.mediaDevices && !connection?.saveData) {
+  void import('./hands').then(hands => hands.preload()).catch(() => {
+    // A failed background download can be retried when the user enables gestures.
+  })
+}
 $('#add').disabled = true
 loadAlbum()
   .catch(() => message('storageError'))

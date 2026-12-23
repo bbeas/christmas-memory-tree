@@ -1,4 +1,5 @@
 import type { AlbumGestures, AlbumMode } from './album-gestures'
+import { loadGestureAssets } from './gesture-assets'
 import { FilesetResolver, GestureRecognizer } from '@mediapipe/tasks-vision'
 import simdCode from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url'
 import simdBinary from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url'
@@ -17,8 +18,50 @@ type Controls = {
 const video = document.createElement('video')
 video.muted = true
 video.playsInline = true
-let recognizer: GestureRecognizer | undefined
+declare const __GESTURE_MODEL_VERSION__: string
+let assets: Promise<Blob[]> | undefined
+let engine: Promise<GestureRecognizer> | undefined
 let frame = 0
+
+async function download() {
+  const simd = await FilesetResolver.isSimdSupported()
+  const model = import.meta.env.BASE_URL + 'gesture_recognizer.task?v=' + __GESTURE_MODEL_VERSION__
+  return loadGestureAssets([simd ? simdCode : basicCode, simd ? simdBinary : basicBinary, model], import.meta.env.PROD)
+}
+
+// Warming the files needs neither camera permission nor a running recognizer.
+export function preload() {
+  return assets ??= download().catch(error => {
+    assets = undefined
+    throw error
+  })
+}
+
+async function createRecognizer() {
+  const [loader, binary, model] = await preload()
+  const wasmLoaderPath = URL.createObjectURL(loader)
+  const wasmBinaryPath = URL.createObjectURL(binary)
+  try {
+    return await GestureRecognizer.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
+      baseOptions: { modelAssetBuffer: new Uint8Array(await model.arrayBuffer()) },
+      runningMode: 'VIDEO',
+      numHands: 1,
+    })
+  } finally {
+    URL.revokeObjectURL(wasmLoaderPath)
+    URL.revokeObjectURL(wasmBinaryPath)
+    assets = undefined
+  }
+}
+
+// The engine is shared across camera sessions, including a cancel followed
+// immediately by a retry. A failed initialization must not poison the next try.
+function prepare() {
+  return engine ??= createRecognizer().catch(error => {
+    engine = undefined
+    throw error
+  })
+}
 
 export async function start(stream: MediaStream, controls: Controls, signal: AbortSignal) {
   video.srcObject = stream
@@ -32,23 +75,7 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
     },
     { once: true },
   )
-  await video.play()
-  if (!recognizer) {
-    const simd = await FilesetResolver.isSimdSupported()
-    const files = simd
-      ? { wasmLoaderPath: simdCode, wasmBinaryPath: simdBinary }
-      : { wasmLoaderPath: basicCode, wasmBinaryPath: basicBinary }
-    const model = await GestureRecognizer.createFromOptions(files, {
-      baseOptions: { modelAssetPath: import.meta.env.BASE_URL + 'gesture_recognizer.task' },
-      runningMode: 'VIDEO',
-      numHands: 1,
-    })
-    if (signal.aborted) {
-      model.close()
-      return
-    }
-    recognizer = model
-  }
+  const [recognizer] = await Promise.all([prepare(), video.play()])
   // Limit inference to fresh video frames while keeping the render loop independent.
   const frameInterval = 1000 / 30
   let last = -Infinity
@@ -81,7 +108,7 @@ export async function start(stream: MediaStream, controls: Controls, signal: Abo
     if (now - last > 750) candidate = ''
     last = now
     try {
-      const data = recognizer!.recognizeForVideo(video, now)
+      const data = recognizer.recognizeForVideo(video, now)
       const points = data.landmarks[0]
       if (points) {
         lastHand = now
