@@ -44,6 +44,91 @@ for (const sign of [-1, 1]) {
     throw new Error('Turning the wrist changed the translation response')
 }
 
+// Pinch gaps are measured in palm lengths, in camera space before normalization.
+function pinchSequence(aspect: number, dt: number, touch = true) {
+  const actions: string[] = []
+  const noop = () => {}
+  const gestures = new AlbumGestures({
+    pinch: () => actions.push('pinch'),
+    page: () => actions.push('page'),
+    steer: () => actions.push('move'),
+    stop: noop,
+    ignite: noop,
+    tapHint: noop,
+  }, touch)
+  let now = 0
+  function frame(gap: number | null, mode: 'sky' | 'viewer' = 'sky', pose = 'open') {
+    now += dt
+    const palm = 0.14
+    const points = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.73, z: 0 }))
+    points[9].y -= palm * aspect * (pose === 'tilted' ? 0.7 : 1)
+    points[5].x -= palm * 0.42
+    points[17].x += palm * 0.42
+    points[8].y -= palm * aspect * 1.35
+    points[4].y = points[8].y + (gap ?? 0) * palm * aspect
+    for (const tip of [12, 16, 20]) {
+      points[tip - 2].y -= palm * aspect * 1.25
+      points[tip].y -= palm * aspect * (pose === 'folded' ? 0.7 : pose === 'relaxed' ? 1.31 : 1.7)
+    }
+    gestures.sample(mode, gap === null ? undefined : points, pose === 'fist' ? 'Closed_Fist' : 'None', aspect, now)
+  }
+  function expect(count: number) {
+    if (actions.length !== count || actions.some(action => action !== 'pinch'))
+      throw new Error(`Expected ${count} pinches at ${aspect}, ${dt}ms, got [${actions}]`)
+  }
+  return { frame, expect }
+}
+
+for (const aspect of [9 / 16, 3 / 4, 4 / 3, 16 / 9]) {
+  for (const dt of [33, 50, 83, 125]) {
+    const { frame, expect } = pinchSequence(aspect, dt)
+    frame(0.8)
+    frame(0.32)
+    expect(0)
+    frame(0.37)
+    expect(1)
+    for (const gap of [0.21, 0.14, null, 0.22, 0.4, 0.16]) frame(gap, 'viewer')
+    expect(1)
+    frame(0.69, 'viewer')
+    frame(0.26, 'viewer', 'relaxed')
+    frame(0.25, 'viewer', 'relaxed')
+    expect(2)
+  }
+}
+
+{
+  const { frame, expect } = pinchSequence(3 / 4, 60)
+  for (const gap of [0.7, 0.41, 0.38, 0.39, 0.61, 0.2, 0.58]) frame(gap)
+  frame(0.21, 'sky', 'folded')
+  frame(0.18, 'sky', 'folded')
+  frame(0.74)
+  frame(0.15, 'sky', 'fist')
+  frame(0.13, 'sky', 'fist')
+  frame(0.7)
+  frame(0.17)
+  frame(null)
+  expect(0)
+  frame(0.2)
+  expect(1)
+  for (const gap of [0.72, 0.22, null, null, null, null, 0.23, 0.23]) frame(gap)
+  expect(1)
+}
+
+{
+  const { frame, expect } = pinchSequence(9 / 16, 50)
+  // A palm tilted toward the lens has a shorter wrist-to-knuckle projection.
+  for (const gap of [0.68, 0.28, 0.27]) frame(gap, 'sky', 'tilted')
+  expect(1)
+}
+
+{
+  const { frame, expect } = pinchSequence(4 / 3, 33, false)
+  for (const gap of [0.75, 0.33, 0.31, 0.32, 0.23, 0.21]) frame(gap)
+  expect(0)
+  frame(0.22)
+  expect(1)
+}
+
 type Frame = { x?: number; tilt?: number; scale?: number; shorten?: number; lost?: boolean }
 
 function viewer(dt = 40) {

@@ -106,7 +106,7 @@ const albumGestures = new AlbumGestures({
   page(delta) {
     if (album().length > 1) openPhoto(index + delta)
   },
-})
+}, matchMedia('(pointer: coarse)').matches)
 let layout = measure()
 let expanded = false,
   progress = 0,

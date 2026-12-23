@@ -181,7 +181,7 @@ export class AlbumGestures {
   private since?: number
   private tap: IndexTap
 
-  constructor(private controls: Controls) {
+  constructor(private controls: Controls, private readonly touch = false) {
     this.tap = new IndexTap(controls)
   }
 
@@ -204,10 +204,13 @@ export class AlbumGestures {
     if (mode !== this.mode || dt > (mode === 'viewer' || mode === 'unlit' ? 350 : 220)) this.reset()
     this.mode = mode
     if (mode === 'off' || name === 'Closed_Fist') return this.reset()
+    // A brief loss of the fingertips is common at contact. Never combine
+    // observations across a longer pause, even if the hand is still tracked.
+    if (this.touch && this.since !== undefined && now - this.since > 170) this.since = undefined
     if (!points) {
       // Keep the sky anchor through a brief occlusion, but never infer a tap across it.
       this.tap.reset()
-      this.since = undefined
+      if (!this.touch) this.since = undefined
       return
     }
     this.last = now
@@ -217,7 +220,7 @@ export class AlbumGestures {
       Math.hypot(points[a].x - points[b].x, (points[a].y - points[b].y) / aspect)
     const size = distance(0, 9)
     if (size < 0.035) return this.reset()
-    const gap = distance(4, 8) / size
+    const separation = distance(4, 8)
     const extended = [12, 16, 20].filter((tip) => distance(0, tip) - distance(0, tip - 2) > size * 0.14)
     if (mode === 'viewer' || mode === 'unlit') {
       const length = distance(5, 8)
@@ -227,7 +230,7 @@ export class AlbumGestures {
         (name === 'None' || !name) &&
         points[8].y < points[5].y &&
         length > size * 0.25
-      if ((mode === 'unlit' || gap > 0.4) && (indexX !== null || continuing)) {
+      if ((mode === 'unlit' || separation > size * 0.4) && (indexX !== null || continuing)) {
         const angle = Math.atan2(points[5].z - points[8].z, length)
         const x = indexX ?? 1 - points[8].x
         const zone = mode === 'unlit' ? 'ignite' : x < 0.25 ? 'prev' : x > 0.75 ? 'next' : 'center'
@@ -240,24 +243,36 @@ export class AlbumGestures {
       this.tap.reset()
       if (mode === 'unlit') return
     }
-    if (!extended.length) return this.reset()
+    // The wrist-to-knuckle span shortens when the hand tilts towards a phone.
+    // Bound the correction so a sideways hand cannot inflate the threshold.
+    const palm = this.touch ? Math.max(size, Math.min(size * 1.25, distance(5, 17))) : size
+    const pinchGap = separation / palm
+    const relaxed =
+      this.touch &&
+      name !== 'Pointing_Up' &&
+      distance(0, 8) > size &&
+      [12, 16, 20].some(tip => distance(0, tip) > size * 1.12)
+    if (!extended.length && !relaxed) return this.reset()
 
     // Freeze the front print as the fingertips approach. Require a real release
     // after opening/closing the viewer, including when tracking was interrupted.
-    if (gap > 0.52) {
+    if (pinchGap > (this.touch ? 0.48 : 0.52)) {
       this.ready = true
       this.pinching = false
     }
-    if (gap < 0.39 || this.pinching) {
+    if (pinchGap < (this.touch ? 0.43 : 0.39) || this.pinching) {
       if (!this.pinching && this.ready) {
         this.controls.stop()
       }
       this.pinching = true
       this.anchor = undefined
-      if (gap > 0.27) this.since = undefined
+      // Require two close samples. Once contact starts, tolerate a small
+      // rebound from fingertip jitter without treating it as a new pinch.
+      const contact = this.touch ? (this.since === undefined ? 0.35 : 0.4) : 0.27
+      if (pinchGap > contact) this.since = undefined
       else if (this.ready) {
         this.since ??= now
-        if (now - this.since >= 65) {
+        if (now - this.since >= (this.touch ? 28 : 65)) {
           this.ready = false
           this.controls.pinch()
         }
@@ -265,7 +280,7 @@ export class AlbumGestures {
       return
     }
     this.since = undefined
-    if (mode === 'viewer' || !this.ready || (extended.length < 2 && name !== 'Open_Palm')) return
+    if (mode === 'viewer' || !this.ready || !extended.length || (extended.length < 2 && name !== 'Open_Palm')) return
 
     // Track only the midpoint of the wrist and middle knuckle, mirroring camera X.
     const x = -(points[0].x + points[9].x) / 2
