@@ -99,7 +99,7 @@ type Grain = {
 }
 
 // Print dark evergreen first, then flecks of brass and round champagne lights.
-const inks = ['#202c28', '#364539', '#60674a', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed']
+const inks = ['#08251e', '#19503c', '#587955', '#b7a067', '#ebc38f', '#fbe9c8', '#fff9ed']
 
 // Both the topper and the smaller four-point stars use two faces of each
 // tapered ray: champagne on one side and warm white on the other.
@@ -138,8 +138,8 @@ function gild(grains: Grain[]) {
       g.power *= 0.48
     } else if (u < 0.76) {
       g.tone = u < 0.32 ? 0 : u < 0.65 ? 1 : 2
-      g.radius *= 1.55
-      g.power *= 0.96
+      g.radius *= 1.72
+      g.power *= 1.16
       pine.push(g)
       continue
     } else if (u < 0.991) {
