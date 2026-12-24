@@ -64,7 +64,7 @@ function pinchSequence(aspect: number, dt: number, touch = true, side = 1) {
     points[9].y -= palm * aspect * (pose === 'tilted' ? 0.7 : 1)
     points[5].x -= side * palm * 0.42
     points[17].x += side * palm * 0.42
-    points[8].y -= palm * aspect * 1.35
+    points[8].y -= palm * aspect * (pose === 'spread' ? 2 : 1.35)
     points[4].y = points[8].y + (gap ?? 0) * palm * aspect
     for (const tip of [12, 16, 20]) {
       points[tip - 2].y -= palm * aspect * 1.25
@@ -142,6 +142,7 @@ for (const side of [-1, 1]) {
   for (const touch of [false, true]) {
     for (const mode of ['sky', 'viewer'] as const) {
       const { frame, expect } = pinchSequence(16 / 9, 40, touch, side)
+      frame(0.8, mode, 'spread')
       frame(0.75, mode, 'opposed')
       frame(0.33, mode, 'opposed')
       frame(null, mode)

@@ -179,6 +179,7 @@ export class AlbumGestures {
   private ready = false
   private pinching = false
   private since?: number
+  private peakReach: number[] = []
   private tap: IndexTap
 
   constructor(private controls: Controls, private readonly touch = false) {
@@ -190,6 +191,7 @@ export class AlbumGestures {
     this.anchor = undefined
     this.since = undefined
     this.ready = this.pinching = false
+    this.peakReach = []
   }
 
   sample(
@@ -246,11 +248,12 @@ export class AlbumGestures {
       this.tap.reset()
       if (mode === 'unlit') return
     }
-    // Releasing the thumb and index is enough to rearm, even if the other
-    // fingers stay curled between opening a photo and closing it.
     const reach = distance(0, 8) / size
     if (!extended.length && reach < 0.9) return this.reset()
+    // Releasing the thumb and index is enough to rearm, even if the other
+    // fingers stay curled between opening a photo and closing it.
     if (pinchGap > 0.48) {
+      if (this.pinching) this.peakReach = []
       this.ready = true
       this.pinching = false
     }
@@ -258,6 +261,34 @@ export class AlbumGestures {
     // All distances are invariant under mirroring the hand.
     const opposed = reach > 0.9 && distance(0, 4) > size * 0.75 &&
       distance(3, 7) > separation + palm * 0.08
+    let thumbFirst = false
+    if (mode === 'sky') {
+      // Track each finger's recent reach in palm lengths. Slow or staggered
+      // curls can be invisible in a comparison of consecutive frames.
+      const reaches = [reach, distance(0, 12) / size, distance(0, 16) / size, distance(0, 20) / size]
+      const retreat = reaches.map((r, i) => {
+        const peak = Math.max(r, (this.peakReach[i] ?? r) - dt * 0.0002)
+        this.peakReach[i] = peak
+        return peak - r
+      })
+      // A deliberate pinch can leave the other three fingers curled, with
+      // the index and thumb meeting well outside the knuckles.
+      const tucked = reaches.filter(r => r < 1.15).length
+      const outside = opposed && reach > 1.3 && distance(9, 8) > size * 0.55 && tucked >= 2
+      const folding = retreat[0] > 0.12 && retreat.filter(d => d > 0.12).length >= 3
+      const compact = reach < 1.15 && tucked >= 3
+      if (pinchGap < 0.43 && (compact || (folding && !outside))) {
+        // Consume this contact until release. Waiting with a half-closed
+        // fist must never turn it into a pinch when a timer expires.
+        this.ready = false
+        this.pinching = true
+        this.since = undefined
+        this.anchor = undefined
+        return
+      }
+      // Allow a few frames for the other fingers to follow a bending index.
+      thumbFirst = retreat[0] > 0.12 && !outside
+    }
     const relaxed = !extended.length && name !== 'Pointing_Up' && reach > 1 &&
       [12, 16, 20].some(tip => distance(0, tip) > size * 1.12)
     if (!extended.length && !relaxed && !opposed) {
@@ -279,7 +310,8 @@ export class AlbumGestures {
       if (pinchGap > contact) this.since = undefined
       else if (this.ready) {
         this.since ??= now
-        if (now - this.since >= (quick ? 28 : 65)) {
+        const confirmAfter = thumbFirst ? 85 : quick ? 28 : 65
+        if (now - this.since >= confirmAfter) {
           this.ready = false
           this.controls.pinch()
         }
