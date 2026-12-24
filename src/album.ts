@@ -1,10 +1,14 @@
-import { entries, set, delMany } from 'idb-keyval'
+import { createStore, entries, set, delMany, promisifyRequest } from 'idb-keyval'
 
 export type Photo = { id: string; url: string; note: string; blob?: Blob; preview?: string }
 type Record = { note: string; blob: Blob; preview?: string }
 
+export const photoLimit = 50
+// Use the same database as existing idb-keyval albums.
+const photoStore = /* @__PURE__ */ createStore('keyval-store', 'keyval')
+
 // Vite copies public files verbatim. Collect only their names, without bundling a second copy.
-const examples = Object.keys(import.meta.glob('/public/photos/*'))
+const examples = __CARD__ ? [] : Object.keys(import.meta.glob('/public/photos/*'))
   .filter(path => /\.(jpe?g|png|webp|avif|gif)$/i.test(path))
   .map(path => path.slice('/public/photos/'.length))
   .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
@@ -19,7 +23,15 @@ export function album(): Photo[] {
 }
 
 export async function loadAlbum() {
-  const records = await entries<string, Record>()
+  if (__CARD__) {
+    document.querySelectorAll('script.memory').forEach((element, i) => {
+      const { url, preview, note } = JSON.parse(element.textContent!)
+      personal.push({ id: 'memory-' + i, url, preview, note })
+      element.remove()
+    })
+    return
+  }
+  const records = await entries<string, Record>(photoStore)
   records.reverse().forEach(([id, record]) => {
     personal.push({ id, ...record, url: URL.createObjectURL(record.blob) })
   })
@@ -45,7 +57,12 @@ async function decodePhoto(file: File) {
   }
 }
 
+export function remainingSlots() {
+  return Math.max(0, photoLimit - personal.length)
+}
+
 export async function addPhoto(file: File) {
+  if (!remainingSlots()) return false
   const image = await decodePhoto(file)
   const canvas = document.createElement('canvas')
   try {
@@ -86,8 +103,16 @@ export async function addPhoto(file: File) {
         )
       record.preview = thumb.toDataURL('image/jpeg', 0.85)
     }
-    await set(id, record)
-    personal.unshift({ id, ...record, url: URL.createObjectURL(blob) })
+    // Count and insert in one transaction so two tabs cannot take the last slot.
+    const added = await photoStore('readwrite', store => {
+      const count = store.count()
+      count.onsuccess = () => {
+        if (count.result < photoLimit) store.add(record, id)
+      }
+      return promisifyRequest(store.transaction).then(() => count.result < photoLimit)
+    })
+    if (added) personal.unshift({ id, ...record, url: URL.createObjectURL(blob) })
+    return added
   } finally {
     canvas.width = canvas.height = 0
   }
@@ -95,7 +120,7 @@ export async function addPhoto(file: File) {
 
 export async function updateNote(photo: Photo, note: string) {
   if (!photo.blob) return
-  await set(photo.id, { blob: photo.blob, note, preview: photo.preview })
+  await set(photo.id, { blob: photo.blob, note, preview: photo.preview }, photoStore)
   photo.note = note
 }
 
@@ -104,7 +129,7 @@ export async function removePhotos(photos: Photo[]) {
   const targets = personal.filter(photo => selected.has(photo))
   if (!targets.length) return
   // Commit the entire selection in one transaction before retiring any URLs.
-  await delMany(targets.map(photo => photo.id))
+  await delMany(targets.map(photo => photo.id), photoStore)
   for (let i = personal.length - 1; i >= 0; i--) {
     if (!selected.has(personal[i])) continue
     URL.revokeObjectURL(personal[i].url)

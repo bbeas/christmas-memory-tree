@@ -25,6 +25,18 @@ let engine: Promise<GestureRecognizer> | undefined
 let frame = 0
 
 async function download() {
+  if (__CARD__) {
+    // The offline bundle carries the loader, WASM and hand model in that order.
+    const resources = document.querySelectorAll('script.gesture-resource')
+    return Promise.all(Array.from(resources, async (element, index) => {
+      const raw = atob(element.textContent!)
+      const bytes = new Uint8Array(raw.length)
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+      const type = ['text/javascript', 'application/wasm', 'application/octet-stream'][index]
+      return new Response(stream, { headers: { 'Content-Type': type } }).blob()
+    }))
+  }
   const simd = await FilesetResolver.isSimdSupported()
   const model = import.meta.env.BASE_URL + 'gesture_recognizer.task?v=' + __GESTURE_MODEL_VERSION__
   return loadGestureAssets([simd ? simdCode : basicCode, simd ? simdBinary : basicBinary, model], import.meta.env.PROD)

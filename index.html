@@ -92,10 +92,13 @@
       <div class="hint"><i data-lucide="mouse"></i><span id="guide"></span></div>
     </footer>
 
+    <button id="export" data-label="exportHtml" title="" disabled>
+      <i data-lucide="download" aria-hidden="true"></i><span data-text="exportHtml"></span>
+    </button>
     <div id="message" role="status" hidden></div>
     <dialog id="manager" class="panel" aria-labelledby="manager-title">
       <button class="circle dismiss" data-label="close"><i data-lucide="x"></i></button>
-      <h2 id="manager-title" data-text="manage"></h2>
+      <h2 id="manager-title"><span data-text="manage"></span> <small id="capacity"></small></h2>
       <p id="samples" data-text="samples"></p>
       <div id="library"></div>
       <p id="manager-status" role="status" hidden></p>

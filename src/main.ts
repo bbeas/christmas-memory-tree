@@ -4,6 +4,7 @@ import {
   createIcons,
   Palette,
   CircleHelp,
+  Download,
   ImagePlus,
   Mouse,
   Hand,
@@ -17,10 +18,11 @@ import {
   TreePine,
 } from 'lucide'
 import { AlbumGestures, type TapZone } from './album-gestures'
+import { downloadCard } from './export-card'
 import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
 import { createTree, measure } from './scene'
-import { album, loadAlbum, addPhoto, updateNote, removePhotos, type Photo } from './album'
+import { album, loadAlbum, addPhoto, photoLimit, remainingSlots, updateNote, removePhotos, type Photo } from './album'
 import { playMusic, playOpeningChime, stopMusic } from './music'
 
 const $ = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
@@ -100,6 +102,7 @@ const note = $<HTMLDialogElement>('#note'),
 const files = $<HTMLInputElement>('#files')
 const manager = $<HTMLDialogElement>('#manager')
 const manage = $('#manage')
+const exportButton = $('#export')
 const removeSelected = $('#remove-selected')
 const library = $<HTMLDivElement>('#library')
 const managerStatus = $('#manager-status')
@@ -132,6 +135,7 @@ let camera: AbortController | undefined
 const iconSet = {
   Palette,
   CircleHelp,
+  Download,
   ImagePlus,
   Mouse,
   Hand,
@@ -539,126 +543,169 @@ function message(key: TextKey, count?: number) {
   clearTimeout(messageTimeout)
   messageTimeout = window.setTimeout(() => (label.hidden = true), 4200)
 }
-const selected = new Set<Photo>()
-function updateSelection() {
-  removeSelected.disabled = !selected.size || files.disabled
-  setText($('#remove-selected span'), selected.size ? 'removeSelected' : 'remove', selected.size)
+if (__CARD__) {
+  manage.hidden = exportButton.hidden = true
+  $('[data-text="myPhotos"]').hidden = $('[data-text="storage"]').hidden = true
+} else {
+  enableEditing()
 }
-function renderLibrary() {
-  selected.clear()
-  managerStatus.hidden = true
-  const photos = album().filter(photo => photo.blob)
-  $('#samples').hidden = photos.length > 0 || album().length === 0
-  library.hidden = removeSelected.hidden = !photos.length
-  library.replaceChildren(...photos.map((photo, i) => {
-    const tile = document.createElement('button')
-    tile.setAttribute('aria-pressed', 'false')
-    tile.setAttribute('aria-label', photo.note || t('photo', i + 1))
-    const image = document.createElement('img')
-    image.alt = ''
-    image.loading = 'lazy'
-    image.src = photo.preview ?? photo.url
-    tile.append(image)
-    tile.onclick = () => {
-      if (selected.has(photo)) selected.delete(photo)
-      else selected.add(photo)
-      tile.setAttribute('aria-pressed', String(selected.has(photo)))
-      managerStatus.hidden = true
-      updateSelection()
+
+function enableEditing() {
+  exportButton.onclick = async () => {
+    const photos = album().filter(photo => photo.blob)
+    if (!photos.length) {
+      manage.click()
+      setText($('#samples'), 'exportAdd')
+      return
     }
-    return tile
-  }))
-  updateSelection()
-}
-manage.onclick = () => {
-  resetInput()
-  orbit.stop()
-  renderLibrary()
-  manager.showModal()
-  library.scrollTop = 0
-}
-manager.onclose = () => {
-  selected.clear()
-  library.replaceChildren()
-}
-$('#add').onclick = () => files.click()
-files.onchange = async () => {
-  const list = Array.from(files.files ?? [])
-  if (!list.length) return
-  files.value = ''
-  files.disabled = manage.disabled = $('#add').disabled = true
-  library.inert = true
-  managerStatus.hidden = true
-  updateSelection()
-  $('#pages').inert = true
-  const label = $('#add span')
-  setText(label, 'adding')
-  let failed = 0
-  // Decode one file at a time so high-resolution HEICs don't compete for memory.
-  for (const [i, file] of list.reverse().entries()) {
-    if (list.length > 1) label.textContent = `${t('adding')} ${i + 1}/${list.length}`
+    exportButton.disabled = true
+    exportButton.setAttribute('aria-busy', 'true')
+    setLabel(exportButton, 'exporting')
+    setText($('#export span'), 'exporting')
     try {
-      await addPhoto(file)
+      await downloadCard(photos)
     } catch {
-      failed++
+      message('exportError')
+    } finally {
+      exportButton.disabled = files.disabled
+      exportButton.removeAttribute('aria-busy')
+      setLabel(exportButton, 'exportHtml')
+      setText($('#export span'), 'exportHtml')
     }
   }
-  index = 0
-  refresh()
-  files.disabled = manage.disabled = $('#add').disabled = false
-  library.inert = false
-  $('#pages').inert = false
-  setText(label, 'add')
-  const result = failed ? 'addError' : 'added'
-  if (manager.open) {
-    renderLibrary()
-    library.scrollTop = 0
-    setText(managerStatus, result, failed)
-    managerStatus.hidden = false
-  } else message(result, failed)
-}
-$('#edit').onclick = () => {
-  $('textarea').value = album()[index].note
-  note.showModal()
-  $('textarea').focus()
-}
-$('form').onsubmit = async (e) => {
-  e.preventDefault()
-  try {
-    await updateNote(album()[index], $('textarea').value.trim())
-    note.close()
-    openPhoto(index)
-    refresh()
-  } catch {
-    window.alert(t('saveError'))
+
+  const selected = new Set<Photo>()
+  function updateSelection() {
+    removeSelected.disabled = !selected.size || files.disabled
+    setText($('#remove-selected span'), selected.size ? 'removeSelected' : 'remove', selected.size)
   }
-}
-let pendingRemoval: Photo[] = []
-function askToDelete(photos: Photo[]) {
-  if (!photos.length) return
-  pendingRemoval = photos
-  setText($('#confirm-title'), photos.length === 1 ? 'confirm' : 'confirmMany', photos.length)
-  confirmDelete.showModal()
-}
-$('#remove').onclick = () => askToDelete([album()[index]])
-removeSelected.onclick = () => askToDelete([...selected])
-confirmDelete.oncancel = event => {
-  if ($('#delete').disabled) event.preventDefault()
-}
-confirmDelete.onclose = () => { pendingRemoval = [] }
-$('#delete').onclick = async () => {
-  $('#delete').disabled = $('#confirm .dismiss').disabled = true
-  try {
-    await removePhotos(pendingRemoval)
-    confirmDelete.close()
-    index = Math.max(0, Math.min(index, album().length - 1))
-    if (viewer.open) viewer.close()
-    if (manager.open) renderLibrary()
+  function renderLibrary() {
+    selected.clear()
+    setText($('#samples'), 'samples')
+    managerStatus.hidden = true
+    const photos = album().filter(photo => photo.blob)
+    $('#samples').hidden = photos.length > 0 || album().length === 0
+    $('#capacity').textContent = photos.length + ' / ' + photoLimit
+    $('#add').disabled = !remainingSlots()
+    library.hidden = removeSelected.hidden = !photos.length
+    library.replaceChildren(...photos.map((photo, i) => {
+      const tile = document.createElement('button')
+      tile.setAttribute('aria-pressed', 'false')
+      tile.setAttribute('aria-label', photo.note || t('photo', i + 1))
+      const image = document.createElement('img')
+      image.alt = ''
+      image.loading = 'lazy'
+      image.src = photo.preview ?? photo.url
+      tile.append(image)
+      tile.onclick = () => {
+        if (selected.has(photo)) selected.delete(photo)
+        else selected.add(photo)
+        tile.setAttribute('aria-pressed', String(selected.has(photo)))
+        managerStatus.hidden = true
+        updateSelection()
+      }
+      return tile
+    }))
+    updateSelection()
+  }
+  manage.onclick = () => {
+    resetInput()
+    orbit.stop()
+    renderLibrary()
+    manager.showModal()
+    library.scrollTop = 0
+  }
+  manager.onclose = () => {
+    selected.clear()
+    library.replaceChildren()
+  }
+  $('#add').onclick = () => files.click()
+  files.onchange = async () => {
+    const selectedFiles = Array.from(files.files ?? [])
+    if (!selectedFiles.length) return
+    // Keep the first files in picker order before reversing for unshift().
+    const list = selectedFiles.slice(0, remainingSlots())
+    let skipped = selectedFiles.length - list.length
+    files.value = ''
+    files.disabled = manage.disabled = exportButton.disabled = $('#add').disabled = true
+    library.inert = true
+    managerStatus.hidden = true
+    updateSelection()
+    $('#pages').inert = true
+    const label = $('#add span')
+    setText(label, 'adding')
+    let failed = 0
+    // Decode one file at a time so high-resolution HEICs don't compete for memory.
+    for (const [i, file] of list.reverse().entries()) {
+      if (list.length > 1) label.textContent = `${t('adding')} ${i + 1}/${list.length}`
+      try {
+        if (!await addPhoto(file)) {
+          skipped += list.length - i
+          break
+        }
+      } catch {
+        failed++
+      }
+    }
+    index = 0
     refresh()
-  } catch {
-    window.alert(t('removeError'))
-  } finally {
-    $('#delete').disabled = $('#confirm .dismiss').disabled = false
+    files.disabled = manage.disabled = $('#add').disabled = false
+    exportButton.disabled = exportButton.hasAttribute('aria-busy')
+    library.inert = false
+    $('#pages').inert = false
+    setText(label, 'add')
+    const result = skipped ? (failed ? 'addPartial' : 'overLimit') : failed ? 'addError' : 'added'
+    const missing = skipped + failed
+    if (manager.open) {
+      renderLibrary()
+      library.scrollTop = 0
+      setText(managerStatus, result, missing)
+      managerStatus.hidden = false
+    } else message(result, missing)
+  }
+  $('#edit').onclick = () => {
+    $('textarea').value = album()[index].note
+    note.showModal()
+    $('textarea').focus()
+  }
+  $('form').onsubmit = async (e) => {
+    e.preventDefault()
+    try {
+      await updateNote(album()[index], $('textarea').value.trim())
+      note.close()
+      openPhoto(index)
+      refresh()
+    } catch {
+      window.alert(t('saveError'))
+    }
+  }
+  let pendingRemoval: Photo[] = []
+  function askToDelete(photos: Photo[]) {
+    if (!photos.length) return
+    pendingRemoval = photos
+    setText($('#confirm-title'), photos.length === 1 ? 'confirm' : 'confirmMany', photos.length)
+    confirmDelete.showModal()
+  }
+  $('#remove').onclick = () => askToDelete([album()[index]])
+  removeSelected.onclick = () => askToDelete([...selected])
+  confirmDelete.oncancel = event => {
+    if ($('#delete').disabled) event.preventDefault()
+  }
+  confirmDelete.onclose = () => { pendingRemoval = [] }
+  $('#delete').onclick = async () => {
+    $('#delete').disabled = $('#confirm .dismiss').disabled = true
+    try {
+      await removePhotos(pendingRemoval)
+      confirmDelete.close()
+      index = Math.max(0, Math.min(index, album().length - 1))
+      if (viewer.open) viewer.close()
+      if (manager.open) renderLibrary()
+      refresh()
+    } catch {
+      window.alert(t('removeError'))
+    } finally {
+      $('#delete').disabled = $('#confirm .dismiss').disabled = false
+    }
   }
 }
 
@@ -783,7 +830,7 @@ hint()
 resize()
 // Skip speculative downloads on metered connections with data saving enabled.
 const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-if (navigator.mediaDevices && !connection?.saveData) {
+if (!__CARD__ && navigator.mediaDevices && !connection?.saveData) {
   void import('./hands').then(hands => hands.preload()).catch(() => {
     // A failed background download can be retried when the user enables gestures.
   })
@@ -792,5 +839,5 @@ loadAlbum()
   .catch(() => message('storageError'))
   .finally(() => {
     refresh()
-    manage.disabled = false
+    if (!__CARD__) manage.disabled = exportButton.disabled = false
   })

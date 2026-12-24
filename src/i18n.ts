@@ -23,6 +23,10 @@ const copy = {
   gilt: ['切换主题 · 墨夜流金', 'Switch theme · Midnight Gilt'],
   help: ['操作指南', 'How to play'],
   manage: ['管理照片', 'Manage photos'],
+  exportHtml: ['导出 HTML', 'Export HTML'],
+  exporting: ['正在导出…', 'Exporting…'],
+  exportAdd: ['请先添加自己的照片，再导出 HTML 贺卡。', 'Add your own photos before exporting the HTML card.'],
+  exportError: ['导出失败，请检查网络和可用空间后重试。', 'Could not export. Check your connection and available space, then try again.'],
   samples: ['当前展示的是示例照片，添加自己的照片后会自动隐藏。', 'The sample photos will be hidden once you add your own.'],
   add: ['添加照片', 'Add photos'],
   adding: ['添加中…', 'Adding…'],
@@ -72,10 +76,12 @@ const copy = {
   ],
   myPhotos: ['我的照片', 'Your photos'],
   storage: [
-    '在右上角的「管理照片」中添加照片，或选中照片后删除。打开单张照片可以写留言。照片和留言只保存在当前浏览器。',
-    'Use Manage photos in the upper right to add photos or select photos to delete. Open a photo to write a note. Photos and notes stay in this browser.',
+    '在右上角的「管理照片」中添加照片，或选中照片后删除。打开单张照片可以写留言。照片和留言保存在当前浏览器。点击右下角的「导出 HTML」即可保存一份能离线打开的贺卡。',
+    'Use Manage photos in the upper right to add photos or select photos to delete. Open a photo to write a note. Photos and notes stay in this browser. Choose Export HTML at the bottom right to save an offline card.',
   ],
   audioError: ['当前浏览器无法播放音乐', 'This browser could not play music.'],
+  overLimit: ['相册已满，已跳过 {n} 张照片。', 'Album full. Skipped {n} photo(s).'],
+  addPartial: ['{n} 张未能添加，请检查相册剩余名额和图片格式。', 'Could not add {n} photo(s). Check the album limit and image formats.'],
   addError: ['{n} 张未能添加，请检查图片格式和存储空间', 'Failed to add {n} image(s). Check the format and available storage.'],
   added: ['照片已添加，仅保存在此浏览器', 'Photos added and saved only in this browser.'],
   saveError: ['保存失败，请检查浏览器存储空间。', 'Could not save the note. Check your browser storage.'],
@@ -90,9 +96,9 @@ const copy = {
 
 export type TextKey = keyof typeof copy
 const storageKey = 'luminous-memories.language'
-let english = true
+let english = document.documentElement.lang === 'en'
 try {
-  english = localStorage.getItem(storageKey) !== 'zh-CN'
+  if (!__CARD__) english = localStorage.getItem(storageKey) !== 'zh-CN'
 } catch {
   // The switch also works when local storage is unavailable.
 }
@@ -137,7 +143,7 @@ document.querySelector<HTMLButtonElement>('#language')!.onclick = () => {
   english = !english
   translate()
   try {
-    localStorage.setItem(storageKey, document.documentElement.lang)
+    if (!__CARD__) localStorage.setItem(storageKey, document.documentElement.lang)
   } catch {
     // Keep the selection for this visit.
   }

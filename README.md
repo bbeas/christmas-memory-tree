@@ -28,13 +28,19 @@ The interface defaults to English. Choose **中** in the upper right to switch t
 
 ### Manage your photos
 
-Choose the stacked photos icon in the upper right to open **管理照片** (Manage photos), then **添加照片** (Add photos) to import one or more images. Your first import hides the samples.
+Choose the stacked photos icon in the upper right to open **管理照片** (Manage photos), then **添加照片** (Add photos) to import one or more images. Your first import hides the samples. You can keep up to 50 personal photos. If you select more than the remaining slots, the app takes the first files in selection order and tells you how many it skipped.
 
 You can import HEIC and HEIF photos alongside JPEGs. If the browser cannot open them directly, the app loads [heic-to](https://github.com/hoppergee/heic-to) on demand and converts them locally. Your original files stay unchanged.
 
 To delete photos, select their thumbnails in **Manage photos**, choose **删除** (Delete), and confirm. This deletes the selected photos and their notes from this browser. Deleting the last personal photo brings the samples back.
 
 Open an imported photo and choose **写留言** (Write a note) to add an optional caption of up to 80 characters. The trash button removes the photo and its note.
+
+### Send an offline card
+
+After importing photos, choose **Export HTML** in the bottom right (the download icon on small screens). The browser fetches the card template and builds `Merry-Christmas.html` locally. It includes every photo in your personal album, the notes and the current language. Export compresses the photos and thumbnails for sharing and leaves the browser copies unchanged. It leaves out the samples. The template adds about 13 MB to the file, including offline gesture recognition.
+
+Send the HTML file to your recipient. Anyone with a copy can access the embedded photos and notes. Open the saved file in a browser to use the tree and album offline. If camera access is unavailable, choose **Light the tree without a camera**. The exported card has no editing controls and stays unchanged when you edit your album later.
 
 ### Optional hand gestures
 
