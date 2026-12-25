@@ -5,6 +5,7 @@ import {
   Palette,
   CircleHelp,
   Download,
+  Eye,
   ImagePlus,
   Mouse,
   Hand,
@@ -18,6 +19,7 @@ import {
   TreePine,
 } from 'lucide'
 import { AlbumGestures, type TapZone } from './album-gestures'
+import { cardText, fitCard, setupCard } from './card-settings'
 import { downloadCard } from './export-card'
 import { FingerTurn } from './finger-turn'
 import { createOrbit } from './orbit'
@@ -136,6 +138,7 @@ const iconSet = {
   Palette,
   CircleHelp,
   Download,
+  Eye,
   ImagePlus,
   Mouse,
   Hand,
@@ -190,11 +193,15 @@ function createThemeEffects() {
 }
 
 function resize() {
-  layout = measure()
+  if (manager.open) {
+    document.body.style.setProperty('--preview-scale', String(1 - manager.offsetWidth / innerWidth))
+  }
+  layout = measure(fitCard())
   scene.resize(layout)
   orbit.resize(layout)
 }
 window.addEventListener('resize', resize)
+void document.fonts.ready.then(resize)
 function refresh() {
   scene.setPhotos(album().length)
   orbit.rebuild(index)
@@ -281,7 +288,12 @@ function animate(now: number) {
   requestAnimationFrame(animate)
   const dt = Math.min(0.08, (now - last) * 0.001)
   last = now
-  if (help.open || manager.open) return
+  if (help.open) return
+  if (manager.open) {
+    // Show the lit card without altering the current tutorial or album.
+    scene.draw(0, turn, 0, false)
+    return
+  }
   if (viewer.open) {
     // Keep the landing position in sync after paging or resizing, while
     // leaving the star field still for the rest of the viewing time.
@@ -438,7 +450,7 @@ function setMusic(on: boolean) {
   setLabel(musicButton, playing ? 'mute' : 'play')
 }
 musicButton.onclick = () => setMusic(!playing)
-document.querySelectorAll<HTMLElement>('.panel .dismiss').forEach((button) => {
+document.querySelectorAll<HTMLElement>('.panel .dismiss, #manager .dismiss').forEach((button) => {
   button.onclick = () => button.closest('dialog')!.close()
 })
 $('#viewer .dismiss').onclick = closePhoto
@@ -543,6 +555,7 @@ function message(key: TextKey, count?: number) {
   clearTimeout(messageTimeout)
   messageTimeout = window.setTimeout(() => (label.hidden = true), 4200)
 }
+setupCard(resize)
 if (__CARD__) {
   manage.hidden = exportButton.hidden = true
   $('[data-text="myPhotos"]').hidden = $('[data-text="storage"]').hidden = true
@@ -554,8 +567,10 @@ function enableEditing() {
   exportButton.onclick = async () => {
     const photos = album().filter(photo => photo.blob)
     if (!photos.length) {
-      manage.click()
+      if (!manager.open) manage.click()
       setText($('#samples'), 'exportAdd')
+      $('#add').focus()
+      $('#add').scrollIntoView({ block: 'center' })
       return
     }
     exportButton.disabled = true
@@ -563,9 +578,13 @@ function enableEditing() {
     setLabel(exportButton, 'exporting')
     setText($('#export span'), 'exporting')
     try {
-      await downloadCard(photos)
+      await downloadCard(photos, cardText)
     } catch {
-      message('exportError')
+      if (manager.open) {
+        setText(managerStatus, 'exportError')
+        managerStatus.hidden = false
+        managerStatus.scrollIntoView({ block: 'nearest' })
+      } else message('exportError')
     } finally {
       exportButton.disabled = files.disabled
       exportButton.removeAttribute('aria-busy')
@@ -576,6 +595,7 @@ function enableEditing() {
 
   const selected = new Set<Photo>()
   function updateSelection() {
+    removeSelected.hidden = !selected.size
     removeSelected.disabled = !selected.size || files.disabled
     setText($('#remove-selected span'), selected.size ? 'removeSelected' : 'remove', selected.size)
   }
@@ -612,10 +632,26 @@ function enableEditing() {
     resetInput()
     orbit.stop()
     renderLibrary()
+    $('.drawer-actions').append(exportButton)
     manager.showModal()
-    library.scrollTop = 0
+    $('.drawer-body').scrollTop = 0
+    resize()
   }
+  manager.oncancel = () => { manager.returnValue = '' }
+  manager.onclick = event => {
+    if (event.target !== manager) return
+    const bounds = manager.getBoundingClientRect()
+    if (event.clientX < bounds.left || event.clientY < bounds.top) manager.close()
+  }
+  $('#preview').onclick = () => manager.close('preview')
   manager.onclose = () => {
+    $('#message').before(exportButton)
+    resize()
+    if (manager.returnValue === 'preview') {
+      if (world.inert) ignite()
+      else if (expanded) setExpanded(false)
+    }
+    manager.returnValue = ''
     selected.clear()
     library.replaceChildren()
   }
@@ -664,14 +700,14 @@ function enableEditing() {
     } else message(result, missing)
   }
   $('#edit').onclick = () => {
-    $('textarea').value = album()[index].note
+    $('#note textarea').value = album()[index].note
     note.showModal()
-    $('textarea').focus()
+    $('#note textarea').focus()
   }
   $('form').onsubmit = async (e) => {
     e.preventDefault()
     try {
-      await updateNote(album()[index], $('textarea').value.trim())
+      await updateNote(album()[index], $('#note textarea').value.trim())
       note.close()
       openPhoto(index)
       refresh()

@@ -1,8 +1,14 @@
 const copy = {
-  recipient: ['亲爱的你', 'To You'],
-  signature: ['—— 北北', 'From Beibei'],
-  greeting: ['愿你圣诞有光，', 'Here’s to cozy nights '],
-  greetingEnd: ['岁末有暖，来年有盼。', 'and bright days ahead.'],
+  recipient: ['你', 'You'],
+  signature: ['北北', 'Beibei'],
+  greeting: ['愿你圣诞有光，岁末有暖，来年有盼。', 'Here’s to cozy nights and bright days ahead.'],
+  customize: ['定制贺卡', 'Personalise your card'],
+  cardLanguage: ['贺卡语言', 'Language'],
+  to: ['收件人', 'To'],
+  from: ['署名', 'From'],
+  wish: ['祝福语', 'Message'],
+  cardPhotos: ['照片', 'Photos'],
+  preview: ['预览', 'Preview'],
   language: ['EN', '中'],
   switchLanguage: ['Switch to English', '切换到中文'],
   enable: ['开启手势', 'Enable gestures'],
@@ -22,12 +28,11 @@ const copy = {
   winter: ['切换主题 · 雪夜木屋', 'Switch theme · Snowy Cabin'],
   gilt: ['切换主题 · 墨夜流金', 'Switch theme · Midnight Gilt'],
   help: ['操作指南', 'How to play'],
-  manage: ['管理照片', 'Manage photos'],
   exportHtml: ['导出 HTML', 'Export HTML'],
   exporting: ['正在导出…', 'Exporting…'],
   exportAdd: ['请先添加自己的照片，再导出 HTML 贺卡。', 'Add your own photos before exporting the HTML card.'],
   exportError: ['导出失败，请检查网络和可用空间后重试。', 'Could not export. Check your connection and available space, then try again.'],
-  samples: ['当前展示的是示例照片，添加自己的照片后会自动隐藏。', 'The sample photos will be hidden once you add your own.'],
+  samples: ['示例照片不会随贺卡导出。', 'Sample photos are excluded from your card.'],
   add: ['添加照片', 'Add photos'],
   adding: ['添加中…', 'Adding…'],
   memories: ['树上的回忆', 'Memories on the tree'],
@@ -76,8 +81,8 @@ const copy = {
   ],
   myPhotos: ['我的照片', 'Your photos'],
   storage: [
-    '在右上角的「管理照片」中添加照片，或选中照片后删除。打开单张照片可以写留言。照片和留言保存在当前浏览器。点击右下角的「导出 HTML」即可保存一份能离线打开的贺卡。',
-    'Use Manage photos in the upper right to add photos or select photos to delete. Open a photo to write a note. Photos and notes stay in this browser. Choose Export HTML at the bottom right to save an offline card.',
+    '点击右上角的铅笔图标，填写收件人、署名和祝福语，选择语言并添加照片。打开单张照片可以写留言。设置和照片保存在当前浏览器。点击「导出 HTML」即可保存离线贺卡。',
+    'Use the pencil icon in the upper right to personalise your message, choose a language and add photos. Open a photo to write a note. Your changes stay in this browser. Choose Export HTML to save an offline card.',
   ],
   audioError: ['当前浏览器无法播放音乐', 'This browser could not play music.'],
   overLimit: ['相册已满，已跳过 {n} 张照片。', 'Album full. Skipped {n} photo(s).'],
@@ -139,8 +144,8 @@ function translate() {
 }
 
 translate()
-document.querySelector<HTMLButtonElement>('#language')!.onclick = () => {
-  english = !english
+export function setLanguage(language: string) {
+  english = language === 'en'
   translate()
   try {
     if (!__CARD__) localStorage.setItem(storageKey, document.documentElement.lang)

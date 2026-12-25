@@ -1,3 +1,4 @@
+import type { CardText } from './card-settings'
 import type { Photo } from './album'
 
 function dataURL(blob: Blob) {
@@ -65,7 +66,8 @@ async function compressPhoto(blob: Blob) {
   }
 }
 
-export async function downloadCard(photos: Photo[]) {
+export async function downloadCard(photos: Photo[], card: CardText) {
+  const text = JSON.stringify(card).replaceAll('<', '\\u003c')
   const language = document.documentElement.lang
   const response = await fetch(import.meta.env.BASE_URL + 'card-template.txt', { cache: 'no-cache' })
   if (!response.ok) throw Error('Card template unavailable')
@@ -75,6 +77,7 @@ export async function downloadCard(photos: Photo[]) {
   // Process one photo at a time to bound memory. A separate inert script per
   // photo avoids one enormous JSON string and keeps note text out of markup.
   const parts: BlobPart[] = [head.replace('<html lang="en">', `<html lang="${language}">`)]
+  parts.push('<script type="application/json" id="card-text">', text, '</script>')
   for (const { blob, note } of photos) {
     if (!blob) throw Error('Missing local photo')
     const photo = JSON.stringify({ ...await compressPhoto(blob), note }).replaceAll('<', '\\u003c')

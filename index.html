@@ -49,10 +49,10 @@
           <circle cx="31%" cy="76%" r="1.1"/>
         </svg>
       </h1>
-      <div class="dedication" hidden>
-        <span class="recipient" data-text="recipient"></span>
-        <p><span data-text="greeting"></span><span data-text="greetingEnd"></span></p>
-        <span class="signature" data-text="signature"></span>
+      <div class="dedication">
+        <span class="recipient"></span>
+        <p></p>
+        <span class="signature"></span>
       </div>
     </div>
     <header>
@@ -70,11 +70,15 @@
             <ellipse cx="17.4" cy="16" rx="3.6" ry="2.9" transform="rotate(-18 17.4 16)" />
           </svg>
         </button>
-        <button id="theme" class="circle" title="" hidden><i data-lucide="palette"></i></button>
-        <button id="language" class="circle" data-text="language" data-label="switchLanguage" title="">中</button>
+        <button id="language" hidden class="circle" data-text="language" data-label="switchLanguage" title="">中</button>
         <button id="help" class="circle" data-label="help" title=""><i data-lucide="circle-help"></i></button>
-        <button id="manage" class="circle" data-label="manage" aria-haspopup="dialog" disabled>
-          <i data-lucide="images" aria-hidden="true"></i>
+        <button id="manage" class="circle" data-label="customize" title="" aria-haspopup="dialog" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 21H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2"/>
+            <circle cx="6.5" cy="7.5" r="1" fill="currentColor" stroke="none"/>
+            <path d="m2 14 4-4 2 2 5-5 3 3M5.5 16.5H10"/>
+            <path d="m11.5 21.5.8-3.6 7-7a1.2 1.2 0 0 1 1.7 0l1.1 1.1a1.2 1.2 0 0 1 0 1.7l-7 7z"/>
+          </svg>
         </button>
       </nav>
     </header>
@@ -96,19 +100,45 @@
       <i data-lucide="download" aria-hidden="true"></i><span data-text="exportHtml"></span>
     </button>
     <div id="message" role="status" hidden></div>
-    <dialog id="manager" class="panel" aria-labelledby="manager-title">
-      <button class="circle dismiss" data-label="close"><i data-lucide="x"></i></button>
-      <h2 id="manager-title"><span data-text="manage"></span> <small id="capacity"></small></h2>
-      <p id="samples" data-text="samples"></p>
-      <div id="library"></div>
-      <p id="manager-status" role="status" hidden></p>
-      <div class="actions">
-        <button id="add"><i data-lucide="image-plus"></i><span data-text="add"></span></button>
-        <button id="remove-selected" disabled>
-          <i data-lucide="trash-2"></i><span data-text="remove"></span>
-        </button>
+    <dialog id="manager" aria-labelledby="manager-title">
+      <div class="drawer-head">
+        <h2 id="manager-title" data-text="customize"></h2>
+        <button class="circle dismiss" data-label="close" autofocus><i data-lucide="x"></i></button>
       </div>
-      <input hidden type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" id="files" />
+      <div class="drawer-body">
+        <div class="setting-row">
+          <span id="language-label" data-text="cardLanguage"></span>
+          <div class="languages" role="group" aria-labelledby="language-label">
+            <button data-lang="en" lang="en">English</button>
+            <button data-lang="zh-CN" lang="zh-CN">中文</button>
+          </div>
+        </div>
+        <button id="theme" title="" hidden><i data-lucide="palette"></i></button>
+        <div class="names">
+          <label><span data-text="to"></span><input id="to" maxlength="24" autocomplete="off" /></label>
+          <label><span data-text="from"></span><input id="from" maxlength="24" autocomplete="off" /></label>
+        </div>
+        <label class="wish">
+          <span class="setting-row"><span data-text="wish"></span><small id="wish-count"></small></span>
+          <textarea id="wish" rows="4" maxlength="120"></textarea>
+        </label>
+        <section class="collection" aria-labelledby="photos-title">
+          <div class="setting-row">
+            <h3 id="photos-title"><span data-text="cardPhotos"></span> <small id="capacity"></small></h3>
+            <button id="remove-selected" disabled hidden>
+              <i data-lucide="trash-2"></i><span data-text="remove"></span>
+            </button>
+          </div>
+          <button id="add"><i data-lucide="image-plus"></i><span data-text="add"></span></button>
+          <input hidden type="file" multiple accept="image/*,.heic,.heif,image/heic,image/heif" id="files" />
+          <p id="samples" data-text="samples"></p>
+          <p id="manager-status" role="status" hidden></p>
+          <div id="library"></div>
+        </section>
+      </div>
+      <div class="drawer-actions">
+        <button id="preview"><i data-lucide="eye"></i><span data-text="preview"></span></button>
+      </div>
     </dialog>
     <dialog id="instructions" class="panel" data-label="help">
       <button class="circle dismiss" data-label="close"><i data-lucide="x"></i></button>

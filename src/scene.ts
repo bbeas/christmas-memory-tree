@@ -20,12 +20,12 @@ export type Layout = {
   top: number
   height: number
 }
-export function measure(): Layout {
+export function measure(greetingBottom = 0): Layout {
   const w = innerWidth,
     h = innerHeight
   const base = h - Math.max(h * 0.16, h < 530 ? 82 : 125)
   const greeting = w <= h * 1.2 ? Math.min(278, 118 + h * 0.13) : 0
-  const top = Math.max(h * 0.132, w < 710 ? 111 : 53, base - w * 1.33, greeting)
+  const top = Math.max(h * 0.132, w < 710 ? 111 : 53, base - w * 1.33, greeting, greetingBottom + 22)
   return { w, h, galaxy: galaxy(w, h), top, height: Math.max(96, base - top) }
 }
 

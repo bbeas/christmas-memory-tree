@@ -463,9 +463,9 @@ header {
 .dedication {
   position: absolute;
   transform: translate(-50%, -50%);
-  white-space: nowrap;
 }
 .greeting h1 {
+  white-space: nowrap;
   left: 19%;
   top: 32%;
   margin: 0;
@@ -515,15 +515,17 @@ header {
 .dedication {
   left: 83%;
   top: 63%;
+  width: max-content;
+  max-width: 26vw;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   font: 400 clamp(12px, min(1.42vw, 3.5dvh), 28px) / 2 'Songti SC', STSong, SimSun, serif;
   letter-spacing: 0.13em;
 }
 html:lang(en) .dedication {
   font: 400 clamp(12px, min(1.65vw, 4dvh), 32px) / 1.45 'Cormorant Garamond', Georgia, serif;
   letter-spacing: 0.02em;
-  white-space: normal;
-  width: max-content;
-  max-width: 30vw;
+
 }
 .recipient {
   display: block;
@@ -546,10 +548,15 @@ html:lang(zh) .signature {
   margin: 0;
   color: inherit;
   font: inherit;
+  white-space: pre-line;
 }
-.dedication p span {
-  display: block;
+.dedication p:empty, .dedication span:empty { display: none; }
+.dedication.compact {
+  top: 52%;
+  line-height: 1.4;
+  letter-spacing: 0.03em;
 }
+.dedication.reflow p { white-space: normal; }
 nav,
 .actions,
 .tools {
@@ -809,36 +816,245 @@ html:lang(en) li {
   font-size: 14px;
 }
 #manager {
-  width: min(620px, 92vw);
-  padding: clamp(18px, 4vw, 30px);
+  --pad: clamp(24px, 2.35vw, 36px);
+  --edge: #fff0d727;
+  --muted: #c4bcb4;
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: clamp(400px, 34vw, 464px);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-left: 1px solid var(--edge);
+  background: linear-gradient(155deg, #352f2f, #252224 44%, #211f21);
+  box-shadow: -18px 0 70px #0a06082b;
+  overflow: hidden;
+  color: #fff6e7;
+  font-size: 14px;
 }
 #manager[open] {
   display: flex;
   flex-direction: column;
 }
-#manager .dismiss {
-  top: 14px;
-  right: 14px;
+#manager::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.drawer-head, .drawer-actions, .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.drawer-head {
+  padding: max(24px, env(safe-area-inset-top)) var(--pad) 20px;
+  border-bottom: 1px solid var(--edge);
 }
 #manager-title {
-  margin: 0 42px 20px 0;
+  margin: 0;
+  font: 400 25px/1.15 'Songti SC', STSong, serif;
+  letter-spacing: 0.06em;
 }
-#capacity {
-  color: #e0e2e6cf;
-  font: 400 13px/1.4 system-ui, sans-serif;
+html:lang(en) #manager-title {
+  font: 400 31px/1.15 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: -0.02em;
+}
+#manager .dismiss {
+  position: static;
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.drawer-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #fff2 transparent;
+  padding: 24px var(--pad) 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.drawer-body > * {
+  flex-shrink: 0;
+}
+#manager button {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.languages {
+  display: flex;
+  background: #18151694;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  padding: 3px;
+}
+.languages button {
+  height: 32px;
+  padding: 0 15px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  backdrop-filter: none;
+}
+.languages button[aria-pressed=true] {
+  color: #ffe1af;
+  background: #ffdfaa20;
+  border-color: #ffdfaa38;
+}
+.names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.names label {
+  min-width: 0;
+}
+#manager input, #manager textarea {
+  display: block;
+  margin-top: 10px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 11px 14px;
+  background: #15121461;
+  color: #fff9ef;
+  caret-color: var(--gold);
+}
+#manager textarea {
+  resize: none;
+  height: auto;
+}
+#manager input:focus, #manager textarea:focus {
+  border-color: #f6d295a6;
+  outline: none;
+}
+#manager small {
+  font: 400 12px/1.4 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+  color: var(--muted);
   letter-spacing: normal;
   white-space: nowrap;
 }
+.collection {
+  border-top: 1px solid var(--edge);
+  padding-top: 17px;
+}
+.collection .setting-row {
+  position: sticky;
+  top: -1px;
+  z-index: 1;
+  background: #252224;
+  height: 38px;
+  margin-bottom: 10px;
+}
+#photos-title {
+  font: inherit;
+  margin: 0;
+  color: inherit;
+}
+#capacity { margin-left: 6px; }
+#manager #add {
+  width: 100%;
+  border: 1px dashed #fce1b458;
+  border-radius: 12px;
+  height: 54px;
+  color: #ffe5be;
+  background: #ffdd9809;
+}
+#manager #add:enabled:hover { background: #ffdd9817; }
+#manager #add:disabled { cursor: default; opacity: .6; }
+#manager #remove-selected {
+  height: 32px;
+  padding: 0 12px;
+  gap: 6px;
+  border-color: #ffb6a75c;
+  color: #ffb6a7;
+}
+#remove-selected svg { width: 15px; }
+#manager-status, #samples {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  text-align: center;
+}
+.drawer-actions {
+  padding: 18px var(--pad) max(22px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--edge);
+}
+#manager .drawer-actions button {
+  position: static;
+  flex: 1;
+  height: 46px;
+  white-space: nowrap;
+  width: auto;
+  padding: 0 10px;
+  gap: 8px;
+}
+#manager #export {
+  flex: 1.35;
+  color: #30231c;
+  background: #f4d5a6;
+  border-color: transparent;
+}
+#manager #export:enabled:hover { background: #ffe7c3; }
+#manager #export span { display: inline; }
+#manager #export[aria-busy=true]::before { border-color: #30231c40; border-top-color: #30231c; }
+#preview svg { width: 18px; }
+#delete { color: #ffb6a7; border-color: #ffb6a780; }
+body:has(#manager[open]) :is(header, footer, #photos, #pages, #tutorial, #manual, #message) {
+  visibility: hidden;
+}
+body:has(#manager[open]) #world ~ .greeting {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+@media (min-width: 761px) {
+  body:has(#manager[open]) :is(#tree, #lights, .greeting) {
+    transform: scale(var(--preview-scale));
+    transform-origin: left center;
+  }
+}
+@media (max-width: 760px) {
+  #manager {
+    --pad: max(18px, 5vw);
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    max-height: 91dvh;
+    border: 1px solid var(--edge);
+    border-bottom: none;
+    border-radius: 24px 24px 0 0;
+  }
+  #manager::backdrop {
+    background: #08060a75;
+    backdrop-filter: blur(5px);
+  }
+  .drawer-head { padding-block: 16px; }
+  html:lang(en) #manager-title { font-size: 27px; }
+  .drawer-body { padding-block: 16px 22px; gap: 18px; }
+  #manager textarea { height: 100px; }
+  .drawer-actions { padding-block: 14px max(16px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #manager[open] { animation: drawer-in .28s cubic-bezier(.2,.75,.25,1); }
+  @media (max-width: 760px) {
+    #manager[open] { animation-name: sheet-in; }
+  }
+}
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
 #library {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(95px, 29%), 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 9px;
-  padding: 5px;
-  margin: -5px;
-  max-height: 55dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
+  margin-top: 16px;
 }
 #library button {
   position: relative;
@@ -878,32 +1094,7 @@ html:lang(en) li {
   background: var(--gold);
   border-color: var(--gold);
 }
-#manager-status {
-  margin-top: 12px;
-  font-size: 13px;
-}
-#manager .actions button {
-  padding-inline: clamp(10px, 3vw, 21px);
-  white-space: nowrap;
-  gap: 6px;
-  letter-spacing: normal;
-}
-#add:disabled,
-#remove-selected:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-#remove-selected:enabled,
-#delete {
-  color: #ffb6a7;
-  border-color: #ffb6a780;
-}
-@media (max-width: 400px) {
-  #manager .actions svg {
-    display: none;
-  }
-}
-textarea {
+#note textarea {
   resize: none;
   font: 500 22px/1.4 var(--script);
   border-radius: 10px;
@@ -1167,23 +1358,18 @@ figcaption {
     margin-top: 0.25em;
   }
   .dedication {
-    width: max-content;
     margin: auto;
+    max-width: 88vw;
+    line-height: 1.4;
     font-size: max(12px, min(3.35vw, 1.9dvh));
     letter-spacing: 0.11em;
   }
   html:lang(en) .dedication {
-    max-width: 94vw;
-    white-space: normal;
-    text-wrap: balance;
     font-size: max(14px, min(4vw, 2.3dvh));
     line-height: 1.25;
   }
   .dedication p {
     margin: 0.15em 0 0;
-  }
-  .dedication p span {
-    display: inline;
   }
 }
 @media (max-height: 420px) and (orientation: landscape) {
