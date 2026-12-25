@@ -628,6 +628,8 @@ function fourPointStar(yaw?: number) {
   return sprite
 }
 
+const baubleLoop = 34
+
 // Stipple the matte surface with diffuse shading and a few brass flecks.
 function paintBauble(pigments: string[], random: () => number) {
   const image = document.createElement('canvas')
@@ -637,7 +639,7 @@ function paintBauble(pigments: string[], random: () => number) {
   ctx.strokeStyle = inks[3]
   ctx.lineWidth = 1.8
   ctx.beginPath()
-  ctx.arc(0, -34, 3.7, 0, tau)
+  ctx.arc(0, -baubleLoop, 3.7, 0, tau)
   ctx.stroke()
   ctx.fillStyle = inks[3]
   ctx.fillRect(-6, -33, 12, 7)
@@ -697,20 +699,22 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
       radius: 0.016 + 0.35 * y,
       size: sizes[i % sizes.length] + 4 * y,
       image: palette[i % palette.length],
+      // Stagger alternate baubles independently of the first eight star phases.
+      swingIndex: i % 2 === 0 ? i + 8 : undefined,
       sky: sky.multiplyScalar(0.65 + random() * 0.34),
     }
   })
   const v = new Vector3()
   function stamp(
     image: HTMLCanvasElement, x: number, y: number, size: number,
-    tilt: number, opacity: number, swing = 0,
+    tilt: number, opacity: number, swing = 0, pivotOffset = verticalRay,
   ) {
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(tilt)
     if (swing) {
-      // Pivot at the tip of the upper ray in the tilted sprite's local frame.
-      const pivot = size * verticalRay / image.height
+      // Keep the star tip or brass loop fixed in the sprite's local frame.
+      const pivot = size * pivotOffset / image.height
       ctx.translate(0, -pivot)
       ctx.rotate(swing)
       ctx.translate(0, pivot)
@@ -725,6 +729,9 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
     const width = Math.min(height, w * 1.07)
     const size = scale * Math.max(23, Math.min(37, 190 / Math.sqrt(lights.length)))
     const lit = 0.04 + 0.96 * Math.min(1, Math.max(0, (ignition - 0.28) / 0.48))
+    const fade = Math.max(0, 1 - p * 6)
+    const swingAmount = time === 0 ? 0 : 0.1 * ignition * fade
+    const pendulum = (i: number) => swingAmount * Math.sin(time * (1.85 + (i % 8) * 0.07) + i * 1.7)
     for (const ball of baubles) {
       const angle = ball.angle + turn
       const front = Math.cos(angle)
@@ -750,15 +757,13 @@ function createStarlight(ctx: CanvasRenderingContext2D) {
       const skySize = ball.size * scale * (0.37 + 0.54 * depth)
       const opacity = Math.max(0, visibility) * (1 - p) + (0.45 + 0.53 * depth) * p
       stamp(ball.image, x + dx * p - dy * arc, y + dy * p + dx * arc,
-        diameter * (1 - p) + skySize * p, 0, lit * opacity)
+        diameter * (1 - p) + skySize * p, 0, lit * opacity,
+        ball.swingIndex === undefined ? 0 : pendulum(ball.swingIndex), baubleLoop)
     }
     if (p < 0.17) {
-      const fade = Math.max(0, 1 - p * 6)
       lights.forEach(({ x, y, z }, i) => {
         const depth = Math.min(1, 0.91 + z * 0.84)
-        const swing = time !== 0 && swingingStars.has(i)
-          ? 0.1 * ignition * fade * Math.sin(time * (1.85 + i * 0.07) + i * 1.7)
-          : 0
+        const swing = swingingStars.has(i) ? pendulum(i) : 0
         // Face outward along the rotated branch, before applying the pendulum.
         const yaw = Math.atan2((x - w * 0.5) / width, z)
         const diameter = size * (0.92 + 0.09 * depth) * fade
@@ -830,7 +835,7 @@ export function createTree(canvas: HTMLCanvasElement, lights: HTMLCanvasElement)
     }
     if (changed || moved || time !== 0) renderer.draw(time, p, changed, view, ignition)
     const swingFrame = Math.floor(time * 30)
-    const swinging = p === 0 && ignition > 0 && projected.length > 0 && swingFrame !== lastSwingFrame
+    const swinging = p === 0 && ignition > 0 && swingFrame !== lastSwingFrame
     if (gilt && (changed || moved || swinging)) {
       lastSwingFrame = swingFrame
       overlay.clearRect(0, 0, view.w, view.h)
